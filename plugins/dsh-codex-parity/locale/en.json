@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Computer Use and browser control",
+    "description": "Adds Computer Use and browser control to every new session. Cua Driver tools (cua_driver_native__*) inspect and operate desktop apps and windows in the background; Chrome DevTools MCP tools (mcp__chrome-devtools-mcp__*) drive a session-scoped, isolated headless Chrome for Testing browser that starts on first use. Desktop actions use the Windows permissions of the app that launched DSH; the browser keeps no login across sessions. Both providers come from experimental upstream packages, and turning this bundle off removes both tool sets."
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "name": "dsh-agent-groups",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Per-conversation agent groups for DeepSeek Harness: toggle groups, edit each member's model and prompt, AI-optimize prompts, and gate subagent creation.",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "agent",
+    "subagent",
+    "team"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Naixuuuu/dsh-agent-groups.git"
+  },
+  "homepage": "https://github.com/Naixuuuu/dsh-agent-groups#readme",
+  "bugs": {
+    "url": "https://github.com/Naixuuuu/dsh-agent-groups/issues"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-session"
+      ]
+    }
+  }
+}

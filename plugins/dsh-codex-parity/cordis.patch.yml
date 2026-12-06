@@ -1,0 +1,21 @@
+# Computer Use and browser control, mounted for every session in this profile.
+# 1. The shared browser-use registry plus the Chrome DevTools MCP provider. The
+#    pinned upstream server launches a session-scoped, isolated Chrome for
+#    Testing browser on first use. executablePath is required because this host
+#    has no system Google Chrome, and Microsoft Edge closes the CDP pipe when
+#    launched from the Harness host, so the portable Chrome build is used.
+# 2. The shared computer-use registry plus the in-process Cua Driver SDK, whose
+#    Windows desktop tools use the permissions of the app that launched DSH.
+- insert:
+    - id: codex-parity-browser-use
+      name: '@deepseek-ai/dsh-browser-use'
+    - id: codex-parity-browser
+      name: '@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp'
+      config:
+        mode: launch
+        headless: true
+        executablePath: 'C:\Users\Tomor\.dsh\chrome-for-testing\chrome-win64\chrome.exe'
+    - id: codex-parity-computer-use
+      name: '@deepseek-ai/dsh-computer-use'
+    - id: codex-parity-computer
+      name: '@deepseek-ai/dsh-experimental-computer-use-cua-driver-native'

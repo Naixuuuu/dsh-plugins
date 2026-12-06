@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Agent groups",
+    "description": "Pick which agent groups a conversation may use, edit each member's model and prompt, and stop the main agent from creating more agents.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Agent 组",
+    "description": "按会话选择可用的 Agent 组，编辑每个成员的模型与提示词，并可禁止主 Agent 新建子 Agent。",
+    "detail": "docs/DETAIL.md"
+  }
+}

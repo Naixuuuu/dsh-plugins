@@ -1,0 +1,7 @@
+# Agent groups: per-conversation group toggles, editable members, and a
+# delegation gate. The Host half serves the Web half over the connection RPC
+# route `/api/agent-groups/*` and injects the roster section into every
+# enabled conversation.
+- insert:
+    - id: agent-groups
+      name: 'dsh-agent-groups'

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "电脑操作与浏览器控制",
+    "description": "为每个新会话加入电脑操作与浏览器控制。Cua Driver 工具（cua_driver_native__*）可后台查看并操作桌面应用与窗口；Chrome DevTools MCP 工具（mcp__chrome-devtools-mcp__*）可驱动会话独占的隔离无头 Chrome for Testing 浏览器，首次使用时启动。桌面操作使用启动 DSH 的应用的 Windows 权限；浏览器不跨会话保留登录状态。两个提供方均来自实验性上游包，关闭该 bundle 会同时撤下两组工具。"
+  }
+}

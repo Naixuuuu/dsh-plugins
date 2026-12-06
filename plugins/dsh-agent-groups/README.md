@@ -1,0 +1,60 @@
+# dsh-agent-groups
+
+Per-conversation agent groups for [DeepSeek Harness](https://github.com/deepseek-ai)：给每个对话选择可用的「Agent 组」，编辑每个成员的模型与提示词，并让主 Agent 按组派活。
+
+主 Agent 默认并不认识「待命的组」——它只看得见系统提示词、工具说明和已经创建出来的子 Agent。这个插件把启用组的成员渲染成一段 roster 注入系统提示词，于是主 Agent 知道每个成员是干什么的、什么时候该派谁；派活走专用工具 `team_delegate`，而不是随手起匿名子代理。
+
+## 功能
+
+- **按对话开关组**：输入框上方「Agent 组」按钮，逐组开关；「允许主 Agent 新建子 Agent」总开关；「恢复默认」。
+- **禁止新建**：总开关关闭后，`team_delegate`、`subagent`、`subagent_fork`、`workflow` 在执行前被 guard 拦截，模型收到明确拒绝理由；roster 换成「本会话禁止新建」。
+- **可视化编辑**：组的名称/说明/默认启用；成员的名称、标题、职责、何时派、provider/model/effort、可选预设 id、系统提示词。
+- **AI 优化提示词**：每个成员一个按钮，开一个可见子会话（提示词工程师，可在子 Agent 目录打开、也能直接对话），跑完把候选文本带回面板，一键替换后保存。
+- **队伍说明可预览**：面板里能看到实际注入的 roster 原文并复制。
+- 数据存在 `$DSH_PROFILE_DIR/agent-groups.json`，面板底部显示实际路径。
+
+## 安装
+
+### 从 GitHub
+
+**Plugins → 添加插件 → 安装第三方插件**，填：
+
+```
+github:Naixuuuu/dsh-agent-groups
+```
+
+安装后刷新页面。
+
+### 从本地目录
+
+同上，填本仓库的绝对路径（本地目录安装是链接，不会复制）。
+
+## 使用
+
+1. 新任务里点输入框上方的「Agent 组」。
+2. 「本会话」页打开需要的组；需要放手让主 Agent 拆活时保持「允许主 Agent 新建子 Agent」开启。
+3. 「编辑定义」页改组成员与提示词，保存后新的派活立即生效（已创建的子 Agent 不受影响）。
+4. 想验证主 Agent 到底看到什么，展开底部的「主 Agent 看到的队伍说明（roster）」。
+
+内置示例：开发组（frontend / backend / reviewer）与设计组（interaction / visual），可直接改或删。
+
+## 开发与验证
+
+```sh
+node --check client.js
+node test/host-smoke.mjs .      # mock Cordis ctx，覆盖 roster/guard/工具/RPC
+node test/client-smoke.mjs .    # 假 React 渲染器，覆盖面板交互
+```
+
+Host 冒烟 23/23、Client 冒烟 32/32 通过；真实 GUI 中的槽位渲染与真实派活仍待安装后验证（见 `docs/STATUS.md`）。
+
+## 已知限制
+
+- 定义全局一份，会话只决定启用哪些组；会话状态在 JSON 里，fork 会话不带走开关。
+- 模型是文本框（provider/model/effort），还不是模型目录下拉；留空继承父会话。
+- 面板是插件自绘浮层（客户端包不对外暴露宿主 primitives），走 `--dsw-alias-*` 主题变量。
+- 插件不是沙箱：定义里的 prompt 会进入子 Agent 的系统提示词，按需审查。
+
+## License
+
+MIT

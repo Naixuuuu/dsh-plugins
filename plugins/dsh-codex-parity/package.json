@@ -1,0 +1,32 @@
+{
+  "name": "dsh-codex-parity",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Computer Use and browser control for DeepSeek Harness: Cua Driver desktop tools plus Chrome DevTools MCP browser tools.",
+  "keywords": [
+    "dsh-bundle",
+    "computer-use",
+    "browser-use"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "exports": {
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "dependencies": {
+    "@deepseek-ai/dsh-browser-use": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-experimental-computer-use-cua-driver-native": "0.2.2-rc.5"
+  }
+}
