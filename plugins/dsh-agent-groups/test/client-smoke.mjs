@@ -107,11 +107,11 @@ function renderNode(node) {
   }
 }
 
-async function render(type, props) {
+async function render(type, props, ...children) {
   for (let pass = 0; pass < 25; pass += 1) {
     scheduled = false
     pendingEffects.length = 0
-    const tree = renderNode(React.createElement(type, props))
+    const tree = renderNode(React.createElement(type, props, ...children))
     for (const { owner, index } of pendingEffects) owner.effects[index].fn()
     for (let tick = 0; tick < 3; tick += 1) await Promise.resolve()
     if (!scheduled) return tree
@@ -122,6 +122,7 @@ async function render(type, props) {
 function textOf(tree) {
   if (tree === null) return ''
   if (typeof tree === 'string') return tree
+  if (Array.isArray(tree)) return tree.map(textOf).join(' ')
   return tree.children.map(textOf).join(' ')
 }
 
@@ -190,7 +191,7 @@ const rpc = async (endpoint, payload) => {
 }
 
 let registration
-let panelRegistration
+let topRegistration
 let localeCall
 const ctx = {
   effect(fn) { return fn() },
@@ -201,8 +202,8 @@ const ctx = {
       return register
     },
     register(options, component) {
-      if (options.name === 'conversation.input.dock' && options.id === 'agent-groups') registration = { options, component }
-      if (options.name === 'conversation.input.dock' && options.id === 'agent-groups.panel') panelRegistration = { options, component }
+      if (options.name === 'conversation.session.header.actions' && options.id === 'agent-groups.session') registration = { options, component }
+      if (options.name === 'conversation.hero.frame' && options.id === 'agent-groups.top') topRegistration = { options, component }
       return () => {}
     },
   },
@@ -211,26 +212,31 @@ const ctx = {
 
 plugin.apply(ctx)
 check('locale registered', localeCall !== undefined && localeCall[0] === 'agent-groups')
-check('slot registered', registration !== undefined && registration.options.name === 'conversation.input.dock')
-check('panel registered', panelRegistration !== undefined && panelRegistration.options.name === 'conversation.input.dock')
+check('session entry registered', registration !== undefined && registration.options.name === 'conversation.session.header.actions')
+check('top layer registered', topRegistration !== undefined && topRegistration.options.name === 'conversation.hero.frame')
 check('slot options', registration.options.order === 40 && registration.options.locale === 'agent-groups')
-const injected = registration.options.inject('s1')
+const injected = topRegistration.options.inject('s1')
 check('inject provides rpc', typeof injected.rpc === 'function')
 
 // ------------------------------------------------------------- render closed
 
-const Dock = registration.component
-const Panel = panelRegistration.component
-const renderPanel = () => render(Panel, { rpc: injected.rpc })
-let tree = await render(Dock, { sessionId: 's1', rpc: injected.rpc, t: value => value })
+const SessionPublisher = registration.component
+const Top = topRegistration.component
+const renderTop = () => render(Top, { hero: false, rpc: injected.rpc, t: value => value },
+  React.createElement('div', null, 'BODY'))
+await render(SessionPublisher, { sessionId: 's1' })
+let tree = await renderTop()
 const dockButton = findAll(tree, node => node.tag === 'button' && node.props.className === 'ag-dock')[0]
 check('dock button rendered', dockButton !== undefined)
 check('dock label', textOf(dockButton).includes('dock'))
+check('body kept under the bar', textOf(tree).includes('BODY'))
+check('hidden on home', textOf(await render(Top, { hero: true, rpc: injected.rpc }, React.createElement('div', null, 'BODY'))) === 'BODY')
 
 // -------------------------------------------------------------- open panel
 
 dockButton.props.onClick()
-tree = await renderPanel()
+tree = await renderTop()
+const renderPanel = renderTop
 const panelText = textOf(tree)
 check('panel opened', panelText.includes('Agent 组') && panelText.includes('本会话'))
 check('master switch present', panelText.includes('允许主 Agent 新建子 Agent'))

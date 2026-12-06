@@ -13,11 +13,14 @@ window.__ModuleLoader__.load({
       .ag-dock[data-open="true"]{background:var(--dsw-alias-interactive-bg-hover,rgba(110,125,180,.12));color:var(--dsw-alias-label-primary,inherit)}
       .ag-dock .ag-caret{font-size:10px;opacity:.7;line-height:1}
       .ag-dock .ag-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-business-primary,#596fa9)}
-      .ag-dockwrap{display:flex;width:100%;min-width:0;padding:0 0 8px}
-      .ag-panel{width:100%;min-width:0;max-height:min(56vh,520px);display:flex;flex-direction:column;overflow:hidden;
+      .ag-topbar{display:flex;flex-direction:column;flex:none;width:100%;min-width:0;
+        border-bottom:1px solid var(--dsw-alias-border-l1,#e2e5ec);background:var(--dsw-alias-bg-base,transparent)}
+      .ag-topbar-row{display:flex;align-items:center;gap:8px;padding:6px 28px 6px 20px}
+      .ag-topbar-body{padding:0 28px 10px 20px}
+      .ag-panel{width:100%;min-width:0;max-height:min(52vh,480px);display:flex;flex-direction:column;overflow:hidden;
         background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1b1f27);
         border:1px solid var(--dsw-alias-border-l1,#e2e5ec);border-radius:var(--dsw-radius-panel,14px);
-        box-shadow:var(--dsw-elevation-raised,0 -10px 30px rgba(10,16,28,.16));font-size:13px;line-height:1.55}
+        box-shadow:var(--dsw-elevation-raised,0 10px 30px rgba(10,16,28,.16));font-size:13px;line-height:1.55}
       .ag-panel *{box-sizing:border-box}
       .ag-head{display:flex;align-items:flex-start;gap:10px;padding:16px 18px;border-bottom:1px solid var(--dsw-alias-border-l1,#e2e5ec)}
       .ag-head h2{font-size:16px;font-weight:650;margin:0}
@@ -126,8 +129,8 @@ window.__ModuleLoader__.load({
 
     // --------------------------------------------------------------------- drawer
 
-    // Docked above the composer rather than a centered modal: the transcript and the
-    // composer stay visible, and the panel opens toward the input box it belongs to.
+    // The panel is one in-flow block inside the top bar, so the transcript keeps its
+    // own space instead of being covered by a modal.
     function Drawer({ title, subtitle, onClose, children, footer }) {
       const ref = useRef(null);
       const closeRef = useRef(onClose);
@@ -145,10 +148,9 @@ window.__ModuleLoader__.load({
           subtitle ? h('div', { className: 'ag-sub' }, subtitle) : null),
         h('div', { className: 'ag-spacer' }),
         h('button', { type: 'button', className: 'ag-x', 'aria-label': '关闭', onClick: onClose }, '×'));
-      return h('div', { className: 'ag-dockwrap' },
-        h('div', {
-          className: 'ag-panel', role: 'dialog', 'aria-label': title, tabIndex: -1, ref,
-        }, head, children, footer || null));
+      return h('div', {
+        className: 'ag-panel', role: 'dialog', 'aria-label': title, tabIndex: -1, ref,
+      }, head, children, footer || null);
     }
 
     // --------------------------------------------------------------------- panel
@@ -645,11 +647,11 @@ window.__ModuleLoader__.load({
         datalists));
     }
 
-    // --------------------------------------------------------------- dock entries
+    // ------------------------------------------------------------- dock entries
 
-    // One open/closed state behind two entries of the same dock: `conversation.input.dock`
-    // lists full-width rows directly above the composer card, so the panel opens upward from
-    // the input box instead of covering the conversation as a centered modal.
+    // Two entries behind one open/closed store: the invisible `conversation.input.dock`
+    // entry publishes the current Session, and the `conversation.hero.frame` layer draws
+    // the bar at the top of the conversation (right under the header) with the panel below it.
     const overlay = {
       state: { open: false, sessionId: '' },
       listeners: new Set(),
@@ -669,35 +671,45 @@ window.__ModuleLoader__.load({
       return value;
     }
 
-    function AgentGroupsDock({ sessionId, t }) {
-      if (!sessionId) return null;
-      const state = useOverlayState();
-      const open = state.open && state.sessionId === sessionId;
-      return h(React.Fragment, null,
-        h('style', null, css),
-        h('button', {
-          type: 'button', className: 'ag-dock', 'data-open': open ? 'true' : 'false',
-          title: open ? '收起 Agent 组面板' : 'Agent 组：选择本会话可用的组、编辑成员、控制派活',
-          'aria-expanded': open ? 'true' : 'false',
-          onClick: () => overlay.set(open ? { open: false } : { open: true, sessionId }),
-        },
-        h('span', { className: 'ag-dot' }),
-        t ? t('dock') : 'Agent 组',
-        h('span', { className: 'ag-caret', 'aria-hidden': 'true' }, open ? '▾' : '▴')));
+    // `conversation.session.header.actions` is a strictly Session-scoped list that is always
+    // mounted (unlike the composer dock, which a takeover replaces); its `inject` factory is
+    // the one place that receives the Session id. It renders nothing and only keeps the store
+    // pointed at the current Session.
+    function AgentGroupsSession({ sessionId }) {
+      useEffect(() => {
+        if (!sessionId) return;
+        if (overlay.state.sessionId !== sessionId) overlay.set({ sessionId });
+      }, [sessionId]);
+      return null;
     }
 
-    // The panel occupies the row above the trigger, both in `conversation.input.dock`, so it
-    // unfolds toward the input box it configures and leaves the transcript visible.
-    function AgentGroupsPanel({ rpc }) {
+    function AgentGroupsTopLayer({ hero, rpc, children, t }) {
       const state = useOverlayState();
-      if (!state.open || state.sessionId === '') return null;
+      if (hero || !state.sessionId) return children;
+      const open = state.open && state.sessionId !== '';
+      const bar = h('div', { className: 'ag-topbar' },
+        h('div', { className: 'ag-topbar-row' },
+          h('button', {
+            type: 'button', className: 'ag-dock', 'data-open': open ? 'true' : 'false',
+            title: open ? '收起 Agent 组面板' : 'Agent 组：选择本会话可用的组、编辑成员、控制派活',
+            'aria-expanded': open ? 'true' : 'false',
+            onClick: () => overlay.set(open ? { open: false } : { open: true }),
+          },
+          h('span', { className: 'ag-dot' }),
+          t ? t('dock') : 'Agent 组',
+          h('span', { className: 'ag-caret', 'aria-hidden': 'true' }, open ? '▾' : '▴'))),
+        open
+          ? h('div', { className: 'ag-topbar-body' },
+            h(AgentGroupsDialog, {
+              sessionId: state.sessionId,
+              rpc,
+              onClose: () => overlay.set({ open: false }),
+            }))
+          : null);
       return h(React.Fragment, null,
         h('style', null, css),
-        h(AgentGroupsDialog, {
-          sessionId: state.sessionId,
-          rpc,
-          onClose: () => overlay.set({ open: false }),
-        }));
+        bar,
+        children);
     }
 
     // -------------------------------------------------------------- plugin body
@@ -719,20 +731,19 @@ window.__ModuleLoader__.load({
         zh: { dock: 'Agent 组' },
         en: { dock: 'Agent groups' },
       }));
-      ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
-        name: 'conversation.input.dock',
-        id: 'agent-groups',
+      ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({
+        name: 'conversation.session.header.actions',
+        id: 'agent-groups.session',
         order: 40,
         locale: 'agent-groups',
-        inject: () => ({ rpc }),
-      }, AgentGroupsDock));
-      ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
-        name: 'conversation.input.dock',
-        id: 'agent-groups.panel',
-        order: 30,
+        inject: sessionId => ({ sessionId }),
+      }, AgentGroupsSession));
+      ctx.slots.inject('conversation.hero.frame', () => ctx.slots.register({
+        name: 'conversation.hero.frame',
+        id: 'agent-groups.top',
         locale: 'agent-groups',
         inject: () => ({ rpc }),
-      }, AgentGroupsPanel));
+      }, AgentGroupsTopLayer));
     }
 
     return { apply, inject };

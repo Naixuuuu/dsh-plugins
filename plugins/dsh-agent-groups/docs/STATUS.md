@@ -1,4 +1,4 @@
-# 状态：已安装，面板在真实 GUI 中验证过
+# 状态：已安装，顶部入口在真实 GUI 中验证过
 
 ## 已完成
 
@@ -10,16 +10,17 @@
   - RPC：`/api/agent-groups/{state,save,session,session/reset,optimize/start,optimize/status}`，DSH client-request/server-response 信封。
   - AI 优化：起一个可见子会话（delivery caller），结果落盘，供面板轮询取回。
 - Client 半：`client.js`
-  - `conversation.input.dock` 的「Agent 组」按钮：点开、再点收起，展开时按钮带 ▾。
-  - 同一个 dock 里的一行面板（`order: 30`，渲染在按钮上方，因此紧贴输入框向上展开）：本会话开关、总开关、恢复默认、roster 预览/复制、组与成员编辑器、AI 优化按钮与候选回填、数据文件诊断行。不再使用居中弹窗与遮罩。
+  - `conversation.hero.frame` 里的顶栏：会话标题栏下面一行「Agent 组」按钮，点开、再点收起，展开时按钮带 ▾；空白首页不显示。
+  - 面板长在按钮下面（对话区最上方，占满一列宽度），把消息往下挤而不是遮住；本会话开关、总开关、恢复默认、roster 预览/复制、组与成员编辑器、AI 优化按钮与候选回填、数据文件诊断行。Esc / × 可关。
+  - `conversation.session.header.actions` 里的隐形条目：只把当前 Session id 交给顶栏（该 slot 的 `inject` 工厂是唯一能拿到会话 id 的地方），不渲染任何内容。
 - 校验
   - `test/host-smoke.mjs`：mock ctx 下 23/23。
-  - `test/client-smoke.mjs`：假 React 渲染器下 32/32（含开关、保存、优化轮询、恢复默认、roster 预览）。
+  - `test/client-smoke.mjs`：假 React 渲染器下 34/34（含顶栏渲染、首页隐藏、开关、保存、优化轮询、恢复默认、roster 预览）。
   - `client.js` 解析检查通过（Electron `ELECTRON_RUN_AS_NODE` 下 `new Function`）。
 
 ## 已验证
 
-- Desktop 0.2.2-rc.5 真实 GUI：两个 dock 入口都注册成功；面板在输入框正上方展开，对话区随之上移，再点按钮收起，Esc/× 可关。
+- Desktop 0.2.2-rc.5 真实 GUI：顶栏出现在会话标题栏正下方，面板在其下方展开、把消息下挤，再点按钮/× 收起；切换会话后顶栏跟随。
 
 ## 未验证
 
@@ -35,4 +36,4 @@
 github:Naixuuuu/dsh-agent-groups
 ```
 
-也可以填本目录的绝对路径（本地目录安装是链接，不会复制）。装完刷新页面，输入框上方出现「Agent 组」。数据文件路径会显示在面板底部。
+也可以填本目录的绝对路径（本地目录安装是链接，不会复制）。装完刷新页面（页面会缓存客户端包，必要时 Ctrl+Shift+R），对话区顶部出现「Agent 组」。数据文件路径会显示在面板底部。
