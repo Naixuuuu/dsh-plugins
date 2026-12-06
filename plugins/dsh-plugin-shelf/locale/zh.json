@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "插件货架",
+    "description": "对照 GitHub 上发布的插件清单，列出本机缺哪些插件，并一键全部装上。",
+    "detail": "docs/DETAIL.md"
+  }
+}

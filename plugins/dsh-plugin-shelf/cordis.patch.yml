@@ -1,0 +1,7 @@
+- insert:
+    - id: dsh-plugin-shelf
+      name: 'dsh-plugin-shelf'
+      config:
+        repo: Naixuuuu/dsh-plugins
+        ref: main
+        manifestPath: dsh-manifest.json

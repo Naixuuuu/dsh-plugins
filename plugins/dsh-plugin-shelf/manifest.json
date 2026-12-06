@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "repository": "Naixuuuu/dsh-plugins",
+  "updatedAt": "2026-12-07",
+  "runtime": {
+    "dsh": "0.2.2-rc.5",
+    "profile": "desktop",
+    "baseBundles": [
+      "@deepseek-ai/dsh-base",
+      "@deepseek-ai/dsh-web-app"
+    ]
+  },
+  "plugins": [
+    {
+      "name": "@local/dsh-github",
+      "version": "1.0.0",
+      "kind": "host-plugin",
+      "path": "plugins/dsh-github",
+      "spec": "github:Naixuuuu/dsh-plugins#path:/plugins/dsh-github",
+      "enabled": true,
+      "description": "GitHub repository tools: link one account, then create, list, inspect, update and delete repositories and commit files."
+    },
+    {
+      "name": "dsh-codex-parity",
+      "version": "1.0.0",
+      "kind": "config-bundle",
+      "path": "plugins/dsh-codex-parity",
+      "spec": "github:Naixuuuu/dsh-plugins#path:/plugins/dsh-codex-parity",
+      "enabled": true,
+      "description": "Computer Use (cua_driver_native__*) and browser control (mcp__chrome-devtools-mcp__*) mounted for every session."
+    },
+    {
+      "name": "dsh-plugin-shelf",
+      "version": "1.0.0",
+      "kind": "host-plugin-and-skill",
+      "path": "plugins/dsh-plugin-shelf",
+      "spec": "github:Naixuuuu/dsh-plugins#path:/plugins/dsh-plugin-shelf",
+      "enabled": true,
+      "description": "Reads this manifest, reports which plugins are missing on this machine, and installs them all."
+    }
+  ]
+}

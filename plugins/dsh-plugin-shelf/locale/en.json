@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Plugin shelf",
+    "description": "Compares the plugin manifest published on GitHub with this machine, lists what is missing, and installs all of it.",
+    "detail": "docs/DETAIL.md"
+  }
+}

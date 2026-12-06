@@ -1,0 +1,34 @@
+{
+  "name": "dsh-plugin-shelf",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Plugin shelf for DeepSeek Harness: read the plugin manifest published on GitHub, report which plugins this machine is missing, and install them all.",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "manifest.json",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "keywords": [
+    "dsh-plugin",
+    "dsh-bundle",
+    "manifest",
+    "inventory",
+    "setup"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

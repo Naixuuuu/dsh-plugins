@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Plugin shelf">
+  <rect x="4" y="7" width="40" height="34" rx="6" fill="#1f3864"/>
+  <rect x="11" y="13" width="5" height="14" rx="1.6" fill="#ffffff"/>
+  <rect x="18.5" y="11" width="5" height="16" rx="1.6" fill="#8fb3ff"/>
+  <rect x="26" y="14" width="5" height="13" rx="1.6" fill="#ffffff"/>
+  <rect x="33" y="16" width="4" height="11" rx="1.6" fill="#8fb3ff" opacity="0.75"/>
+  <rect x="9.5" y="29.5" width="29" height="3" rx="1.5" fill="#ffffff"/>
+</svg>
