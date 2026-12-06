@@ -7,6 +7,7 @@ Per-conversation agent groups for [DeepSeek Harness](https://github.com/deepseek
 ## 功能
 
 - **按对话开关组**：输入框上方「Agent 组」按钮，逐组开关；「允许主 Agent 新建子 Agent」总开关；「恢复默认」。
+- **贴输入框展开**：面板是输入框上方那一条 dock 里的一行，从下往上展开，对话内容不被遮住；再点一次「Agent 组」收起（Esc 或 × 也行）。
 - **禁止新建**：总开关关闭后，`team_delegate`、`subagent`、`subagent_fork`、`workflow` 在执行前被 guard 拦截，模型收到明确拒绝理由；roster 换成「本会话禁止新建」。
 - **可视化编辑**：组的名称/说明/默认启用；成员的名称、标题、职责、何时派、provider/model/effort、可选预设 id、系统提示词。
 - **AI 优化提示词**：每个成员一个按钮，开一个可见子会话（提示词工程师，可在子 Agent 目录打开、也能直接对话），跑完把候选文本带回面板，一键替换后保存。
@@ -46,13 +47,13 @@ node test/host-smoke.mjs .      # mock Cordis ctx，覆盖 roster/guard/工具/R
 node test/client-smoke.mjs .    # 假 React 渲染器，覆盖面板交互
 ```
 
-Host 冒烟 23/23、Client 冒烟 32/32 通过；真实 GUI 中的槽位渲染与真实派活仍待安装后验证（见 `docs/STATUS.md`）。
+Host 冒烟 23/23、Client 冒烟 32/32 通过；真实 GUI 中已在输入框上方的 dock 里渲染过面板，真实派活仍待验证（见 `docs/STATUS.md`）。
 
 ## 已知限制
 
 - 定义全局一份，会话只决定启用哪些组；会话状态在 JSON 里，fork 会话不带走开关。
 - 模型是文本框（provider/model/effort），还不是模型目录下拉；留空继承父会话。
-- 面板是插件自绘浮层（客户端包不对外暴露宿主 primitives），走 `--dsw-alias-*` 主题变量。
+- 面板是插件自绘的，挂在 `conversation.input.dock` 的一行里（客户端包不对外暴露宿主 primitives，所以没用宿主 Modal），主题走 `--dsw-alias-*` 变量；面板展开时对话区随之上移。
 - 插件不是沙箱：定义里的 prompt 会进入子 Agent 的系统提示词，按需审查。
 
 ## License

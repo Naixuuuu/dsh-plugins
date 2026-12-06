@@ -10,14 +10,15 @@ window.__ModuleLoader__.load({
         border:1px solid var(--dsw-alias-border-l2,#c8cbd3);border-radius:999px;padding:4px 10px;background:transparent;
         color:var(--dsw-alias-label-secondary,inherit);cursor:pointer;white-space:nowrap}
       .ag-dock:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(110,125,180,.12));color:var(--dsw-alias-label-primary,inherit)}
+      .ag-dock[data-open="true"]{background:var(--dsw-alias-interactive-bg-hover,rgba(110,125,180,.12));color:var(--dsw-alias-label-primary,inherit)}
+      .ag-dock .ag-caret{font-size:10px;opacity:.7;line-height:1}
       .ag-dock .ag-dot{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-state-business-primary,#596fa9)}
-      .ag-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px}
-      .ag-mask{position:absolute;inset:0;background:var(--dsw-alias-bg-mask-1,rgba(15,20,32,.42));backdrop-filter:var(--dsw-mask-blur,none)}
-      .ag-modal{position:relative;z-index:1;width:min(880px,96vw);max-height:86vh;display:flex;flex-direction:column;overflow:hidden;
+      .ag-dockwrap{display:flex;width:100%;min-width:0;padding:0 0 8px}
+      .ag-panel{width:100%;min-width:0;max-height:min(56vh,520px);display:flex;flex-direction:column;overflow:hidden;
         background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#1b1f27);
-        border:1px solid var(--dsw-alias-border-l2,#c8cbd3);border-radius:var(--dsw-radius-panel,16px);
-        box-shadow:var(--dsw-elevation-prominent,0 18px 60px rgba(10,16,28,.28));font-size:13px;line-height:1.55}
-      .ag-modal *{box-sizing:border-box}
+        border:1px solid var(--dsw-alias-border-l1,#e2e5ec);border-radius:var(--dsw-radius-panel,14px);
+        box-shadow:var(--dsw-elevation-raised,0 -10px 30px rgba(10,16,28,.16));font-size:13px;line-height:1.55}
+      .ag-panel *{box-sizing:border-box}
       .ag-head{display:flex;align-items:flex-start;gap:10px;padding:16px 18px;border-bottom:1px solid var(--dsw-alias-border-l1,#e2e5ec)}
       .ag-head h2{font-size:16px;font-weight:650;margin:0}
       .ag-head .ag-sub{font-size:12px;color:var(--dsw-alias-label-secondary,#5d6472);margin-top:2px}
@@ -123,9 +124,11 @@ window.__ModuleLoader__.load({
       }, children);
     }
 
-    // --------------------------------------------------------------------- modal
+    // --------------------------------------------------------------------- drawer
 
-    function Modal({ title, subtitle, onClose, children, footer }) {
+    // Docked above the composer rather than a centered modal: the transcript and the
+    // composer stay visible, and the panel opens toward the input box it belongs to.
+    function Drawer({ title, subtitle, onClose, children, footer }) {
       const ref = useRef(null);
       const closeRef = useRef(onClose);
       closeRef.current = onClose;
@@ -134,7 +137,6 @@ window.__ModuleLoader__.load({
           if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeRef.current(); }
         };
         document.addEventListener('keydown', onKey, true);
-        if (ref.current && ref.current.focus) ref.current.focus();
         return () => document.removeEventListener('keydown', onKey, true);
       }, []);
       const head = h('div', { className: 'ag-head' },
@@ -143,10 +145,9 @@ window.__ModuleLoader__.load({
           subtitle ? h('div', { className: 'ag-sub' }, subtitle) : null),
         h('div', { className: 'ag-spacer' }),
         h('button', { type: 'button', className: 'ag-x', 'aria-label': '关闭', onClick: onClose }, '×'));
-      return h('div', { className: 'ag-overlay' },
-        h('div', { className: 'ag-mask', onClick: onClose }),
+      return h('div', { className: 'ag-dockwrap' },
         h('div', {
-          className: 'ag-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabIndex: -1, ref,
+          className: 'ag-panel', role: 'dialog', 'aria-label': title, tabIndex: -1, ref,
         }, head, children, footer || null));
     }
 
@@ -626,7 +627,7 @@ window.__ModuleLoader__.load({
         h('datalist', { id: 'ag-providers' }, h('option', { value: 'deepseek' })),
         h('datalist', { id: 'ag-efforts' }, ['low', 'medium', 'high'].map(value => h('option', { key: value, value }))));
 
-      return h(Modal, {
+      return h(Drawer, {
         title: 'Agent 组',
         subtitle: '选择本会话可用的组，编辑成员模型与提示词，控制是否允许派活。',
         onClose,
@@ -644,11 +645,11 @@ window.__ModuleLoader__.load({
         datalists));
     }
 
-    // --------------------------------------------------------------- dock entry
+    // --------------------------------------------------------------- dock entries
 
-    // One shell-level dialog behind one store: `shell.overlay` renders outside the
-    // composer's layout and stacking context, so the panel cannot be clipped by
-    // the input area.
+    // One open/closed state behind two entries of the same dock: `conversation.input.dock`
+    // lists full-width rows directly above the composer card, so the panel opens upward from
+    // the input box instead of covering the conversation as a centered modal.
     const overlay = {
       state: { open: false, sessionId: '' },
       listeners: new Set(),
@@ -670,25 +671,33 @@ window.__ModuleLoader__.load({
 
     function AgentGroupsDock({ sessionId, t }) {
       if (!sessionId) return null;
+      const state = useOverlayState();
+      const open = state.open && state.sessionId === sessionId;
       return h(React.Fragment, null,
         h('style', null, css),
         h('button', {
-          type: 'button', className: 'ag-dock',
-          title: 'Agent 组：选择本会话可用的组、编辑成员、控制派活',
-          onClick: () => overlay.set({ open: true, sessionId }),
+          type: 'button', className: 'ag-dock', 'data-open': open ? 'true' : 'false',
+          title: open ? '收起 Agent 组面板' : 'Agent 组：选择本会话可用的组、编辑成员、控制派活',
+          'aria-expanded': open ? 'true' : 'false',
+          onClick: () => overlay.set(open ? { open: false } : { open: true, sessionId }),
         },
         h('span', { className: 'ag-dot' }),
-        t ? t('dock') : 'Agent 组'));
+        t ? t('dock') : 'Agent 组',
+        h('span', { className: 'ag-caret', 'aria-hidden': 'true' }, open ? '▾' : '▴')));
     }
 
-    function AgentGroupsOverlay({ rpc }) {
+    // The panel occupies the row above the trigger, both in `conversation.input.dock`, so it
+    // unfolds toward the input box it configures and leaves the transcript visible.
+    function AgentGroupsPanel({ rpc }) {
       const state = useOverlayState();
       if (!state.open || state.sessionId === '') return null;
-      return h(AgentGroupsDialog, {
-        sessionId: state.sessionId,
-        rpc,
-        onClose: () => overlay.set({ open: false }),
-      });
+      return h(React.Fragment, null,
+        h('style', null, css),
+        h(AgentGroupsDialog, {
+          sessionId: state.sessionId,
+          rpc,
+          onClose: () => overlay.set({ open: false }),
+        }));
     }
 
     // -------------------------------------------------------------- plugin body
@@ -717,12 +726,13 @@ window.__ModuleLoader__.load({
         locale: 'agent-groups',
         inject: () => ({ rpc }),
       }, AgentGroupsDock));
-      ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-        name: 'shell.overlay',
-        id: 'agent-groups.dialog',
+      ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+        name: 'conversation.input.dock',
+        id: 'agent-groups.panel',
+        order: 30,
         locale: 'agent-groups',
         inject: () => ({ rpc }),
-      }, AgentGroupsOverlay));
+      }, AgentGroupsPanel));
     }
 
     return { apply, inject };

@@ -1,6 +1,6 @@
 {
   "name": "dsh-agent-groups",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Per-conversation agent groups for DeepSeek Harness: toggle groups, edit each member's model and prompt, AI-optimize prompts, and gate subagent creation.",
   "license": "MIT",

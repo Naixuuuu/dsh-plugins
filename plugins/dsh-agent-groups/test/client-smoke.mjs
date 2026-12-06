@@ -190,7 +190,7 @@ const rpc = async (endpoint, payload) => {
 }
 
 let registration
-let overlayRegistration
+let panelRegistration
 let localeCall
 const ctx = {
   effect(fn) { return fn() },
@@ -201,8 +201,8 @@ const ctx = {
       return register
     },
     register(options, component) {
-      if (options.name === 'conversation.input.dock') registration = { options, component }
-      if (options.name === 'shell.overlay') overlayRegistration = { options, component }
+      if (options.name === 'conversation.input.dock' && options.id === 'agent-groups') registration = { options, component }
+      if (options.name === 'conversation.input.dock' && options.id === 'agent-groups.panel') panelRegistration = { options, component }
       return () => {}
     },
   },
@@ -212,7 +212,7 @@ const ctx = {
 plugin.apply(ctx)
 check('locale registered', localeCall !== undefined && localeCall[0] === 'agent-groups')
 check('slot registered', registration !== undefined && registration.options.name === 'conversation.input.dock')
-check('overlay registered', overlayRegistration !== undefined && overlayRegistration.options.name === 'shell.overlay')
+check('panel registered', panelRegistration !== undefined && panelRegistration.options.name === 'conversation.input.dock')
 check('slot options', registration.options.order === 40 && registration.options.locale === 'agent-groups')
 const injected = registration.options.inject('s1')
 check('inject provides rpc', typeof injected.rpc === 'function')
@@ -220,8 +220,8 @@ check('inject provides rpc', typeof injected.rpc === 'function')
 // ------------------------------------------------------------- render closed
 
 const Dock = registration.component
-const Overlay = overlayRegistration.component
-const renderPanel = () => render(Overlay, { rpc: injected.rpc })
+const Panel = panelRegistration.component
+const renderPanel = () => render(Panel, { rpc: injected.rpc })
 let tree = await render(Dock, { sessionId: 's1', rpc: injected.rpc, t: value => value })
 const dockButton = findAll(tree, node => node.tag === 'button' && node.props.className === 'ag-dock')[0]
 check('dock button rendered', dockButton !== undefined)
