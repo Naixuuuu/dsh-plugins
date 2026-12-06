@@ -121,6 +121,7 @@ export function seedDocument() {
         id: 'review-loop',
         name: '实现 → 评审 → 返工',
         description: '先让实现组落地，再由评审组只读验收，未通过就退回同一组返工。',
+        notes: '涉及算力或额度时先说明预算；资源不可用（欠费、额度不足）时立即停止并告知用户。',
         steps: [
           {
             id: 'step-1',
@@ -207,6 +208,7 @@ function normalizeFlow(raw, index) {
     id: id(raw?.id, `flow-${index + 1}`),
     name: text(raw?.name, 80) || `流程 ${index + 1}`,
     description: text(raw?.description, 400),
+    notes: text(raw?.notes, 2000),
     steps: steps.map(normalizeStep),
   }
 }

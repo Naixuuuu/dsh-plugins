@@ -61,9 +61,10 @@ export function flowSection(document, sessionId) {
   const lines = [
     `## 本会话流程：${flow.name}`,
     flow.description === '' ? '' : flow.description,
+    flow.notes === '' ? '' : `补充要求：${flow.notes}`,
     '按下面的顺序推进；每一步只派给括号里的成员，用 `team_delegate`，把上一步的交付作为下一步的输入。',
     '',
-  ]
+  ].filter(line => line !== '')
   flow.steps.forEach((step, index) => {
     const owner = step.owner === '' ? '（未指定负责人）' : `「${step.owner}」`
     lines.push(`${index + 1}. ${step.title} → ${owner}`)

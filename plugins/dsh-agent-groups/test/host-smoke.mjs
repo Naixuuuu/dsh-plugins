@@ -108,6 +108,7 @@ const picked = await call('session', { sessionId: 's1', enabled: ['dev'], allowN
 check('flow selected for session', picked.ok === true && picked.value.session.flowId === 'review-loop')
 const flowText = flowSection.text({ agent })
 check('flow section rendered', flowText.includes('本会话流程') && flowText.includes('dev/frontend') && flowText.includes('验收'))
+check('flow notes rendered', flowText.includes('补充要求') && flowText.includes('资源不可用'))
 check('flow hidden for child', flowSection.text({ agent: childAgent }) === '')
 const pickedState = await call('state', { sessionId: 's1' })
 check('state carries flow text', typeof pickedState.value.flow === 'string' && pickedState.value.flow.includes('实现 → 评审'))

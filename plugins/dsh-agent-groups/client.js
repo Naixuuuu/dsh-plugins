@@ -849,6 +849,12 @@ window.__ModuleLoader__.load({
                 value: flow.description, placeholder: '这套流程适合什么任务',
                 onChange: value => patchFlow(index, { description: value }),
               })),
+            h(Field, { label: '补充要求', hint: '会跟着流程写进系统提示词' },
+              h(Textarea, {
+                value: flow.notes, rows: 2,
+                placeholder: '如：资源不可用（欠费）时立刻给用户发邮件告警',
+                onChange: value => patchFlow(index, { notes: value }),
+              })),
             flow.steps.map((step, stepIndex) => renderStepEditor(flow, index, step, stepIndex)),
             h('div', { className: 'ag-row', style: { marginTop: 8 } },
               h(Button, { onClick: () => addStep(index) }, '+ 添加步骤')))
