@@ -84,6 +84,23 @@ window.__ModuleLoader__.load({
       .ag-pre{margin:8px 0 0;padding:10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2,#f5f7fa);
         font-family:ui-monospace,Consolas,monospace;font-size:11.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;
         max-height:260px;overflow:auto;color:var(--dsw-alias-label-primary,#1b1f27)}
+      .ag-folder{border:1px solid var(--dsw-alias-border-l1,#e2e5ec);border-radius:12px;margin-bottom:10px;
+        background:var(--dsw-alias-bg-layer-2,#f7f8fb);overflow:hidden}
+      .ag-folder>summary{cursor:pointer;padding:9px 12px;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:8px;
+        list-style:none;color:var(--dsw-alias-label-primary,#1b1f27)}
+      .ag-folder>summary::-webkit-details-marker{display:none}
+      .ag-folder>summary::before{content:'▸';font-size:10px;opacity:.65}
+      .ag-folder[open]>summary::before{content:'▾'}
+      .ag-folder-body{padding:0 10px 10px}
+      .ag-folder .ag-card{background:var(--dsw-alias-bg-layer-1,#fff)}
+      .ag-select{font:inherit;font-size:12.5px;color:inherit;background:var(--dsw-alias-bg-layer-1,#fff);
+        border:1px solid var(--dsw-alias-border-l2,#c8cbd3);border-radius:8px;padding:6px 8px;min-width:120px}
+      .ag-select:focus-visible{outline:none;border-color:var(--dsw-alias-state-business-primary,#596fa9)}
+      .ag-flowcard{border:1px solid var(--dsw-alias-border-l1,#e2e5ec);border-radius:12px;padding:10px 12px;margin-bottom:10px;
+        background:var(--dsw-alias-bg-layer-2,#f7f8fb)}
+      .ag-step{border:1px solid var(--dsw-alias-border-l1,#e2e5ec);border-radius:10px;padding:10px;margin-top:8px;
+        background:var(--dsw-alias-bg-layer-1,#fff)}
+      .ag-step-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     `;
 
     // ---------------------------------------------------------------- primitives
@@ -111,6 +128,13 @@ window.__ModuleLoader__.load({
         className: 'ag-input', value: value || '', placeholder: placeholder || undefined, list: list || undefined,
         onChange: event => onChange(event.target.value),
       });
+    }
+
+    function Select({ value, onChange, options }) {
+      return h('select', {
+        className: 'ag-select', value: value || '',
+        onChange: event => onChange(event.target.value),
+      }, options.map(option => h('option', { key: option.value, value: option.value }, option.label)));
     }
 
     function Textarea({ value, onChange, rows, placeholder, readOnly }) {
@@ -155,7 +179,11 @@ window.__ModuleLoader__.load({
 
     // --------------------------------------------------------------------- panel
 
-    const TABS = [{ id: 'use', label: '本会话' }, { id: 'edit', label: '编辑定义' }];
+    const TABS = [
+      { id: 'use', label: '本会话' },
+      { id: 'edit', label: '编辑定义' },
+      { id: 'flow', label: '流程' },
+    ];
 
     function AgentGroupsDialog({ sessionId, rpc, onClose }) {
       const [tab, setTab] = useState('use');
@@ -163,13 +191,17 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('');
       const [notice, setNotice] = useState('');
       const [groups, setGroups] = useState([]);
-      const [session, setSession] = useState({ enabled: [], allowNewAgents: true });
+      const [collections, setCollections] = useState([]);
+      const [flows, setFlows] = useState([]);
+      const [flowText, setFlowText] = useState('');
+      const [session, setSession] = useState({ enabled: [], allowNewAgents: true, flowId: '' });
       const [roster, setRoster] = useState('');
       const [meta, setMeta] = useState({});
       const [dirty, setDirty] = useState(false);
       const [busy, setBusy] = useState(false);
       const [openGroup, setOpenGroup] = useState(-1);
       const [openAgent, setOpenAgent] = useState('');
+      const [openFlow, setOpenFlow] = useState(-1);
       const [optimizing, setOptimizing] = useState({});
       const timers = useRef({});
 
@@ -179,7 +211,10 @@ window.__ModuleLoader__.load({
         try {
           const state = await rpc('state', { sessionId });
           setGroups(state.groups || []);
-          setSession(state.session || { enabled: [], allowNewAgents: true });
+          setCollections(state.collections || []);
+          setFlows(state.flows || []);
+          setFlowText(state.flow || '');
+          setSession(state.session || { enabled: [], allowNewAgents: true, flowId: '' });
           setRoster(state.roster || '');
           setMeta(state.meta || {});
           setDirty(false);
@@ -203,10 +238,11 @@ window.__ModuleLoader__.load({
         setSession(next);
         try {
           const state = await rpc('session', {
-            sessionId, enabled: next.enabled, allowNewAgents: next.allowNewAgents,
+            sessionId, enabled: next.enabled, allowNewAgents: next.allowNewAgents, flowId: next.flowId,
           });
           setSession(state.session || next);
           setRoster(state.roster || '');
+          setFlowText(state.flow || '');
           setError('');
         } catch (failure) {
           setError(messageOf(failure));
@@ -218,8 +254,9 @@ window.__ModuleLoader__.load({
         setNotice('');
         try {
           const state = await rpc('session/reset', { sessionId });
-          setSession(state.session || { enabled: [], allowNewAgents: true });
+          setSession(state.session || { enabled: [], allowNewAgents: true, flowId: '' });
           setRoster(state.roster || '');
+          setFlowText(state.flow || '');
           setNotice('已恢复本会话默认开关。');
         } catch (failure) {
           setError(messageOf(failure));
@@ -230,11 +267,16 @@ window.__ModuleLoader__.load({
         const enabled = session.enabled.indexOf(groupId) >= 0
           ? session.enabled.filter(id => id !== groupId)
           : session.enabled.concat([groupId]);
-        flushSession({ enabled, allowNewAgents: session.allowNewAgents });
+        flushSession({ enabled, allowNewAgents: session.allowNewAgents, flowId: session.flowId });
       }, [session, flushSession]);
 
       const toggleAllow = useCallback(value => {
-        flushSession({ enabled: session.enabled, allowNewAgents: value });
+        flushSession({ enabled: session.enabled, allowNewAgents: value, flowId: session.flowId });
+      }, [session, flushSession]);
+
+      const selectFlow = useCallback(flowId => {
+        flushSession({ enabled: session.enabled, allowNewAgents: session.allowNewAgents, flowId });
+        setNotice(flowId === '' ? '本会话不再使用流程。' : '本会话流程已切换，下一步系统提示词就会带上它。');
       }, [session, flushSession]);
 
       const save = useCallback(async () => {
@@ -242,10 +284,13 @@ window.__ModuleLoader__.load({
         setError('');
         setNotice('');
         try {
-          const state = await rpc('save', { sessionId, groups });
+          const state = await rpc('save', { sessionId, groups, collections, flows });
           setGroups(state.groups || groups);
+          setCollections(state.collections || collections);
+          setFlows(state.flows || flows);
           setSession(state.session || session);
           setRoster(state.roster || '');
+          setFlowText(state.flow || '');
           setDirty(false);
           setNotice('已保存。新的派活立即使用新配置；已创建的子 Agent 不受影响。');
         } catch (failure) {
@@ -253,7 +298,7 @@ window.__ModuleLoader__.load({
         } finally {
           setBusy(false);
         }
-      }, [rpc, sessionId, groups, session]);
+      }, [rpc, sessionId, groups, collections, flows, session]);
 
       const patchGroup = useCallback((index, patch) => {
         setGroups(current => current.map((group, i) => (i === index ? Object.assign({}, group, patch) : group)));
@@ -312,6 +357,96 @@ window.__ModuleLoader__.load({
         }));
         setDirty(true);
         setOpenAgent('');
+      }, []);
+
+      // --------------------------------------------------- collections & flows
+
+      const patchCollection = useCallback((index, patch) => {
+        setCollections(current => current.map((item, i) => (i === index ? Object.assign({}, item, patch) : item)));
+        setDirty(true);
+      }, []);
+
+      const addCollection = useCallback(() => {
+        setCollections(current => {
+          let index = current.length + 1;
+          while (current.some(item => item.id === 'collection-' + index)) index += 1;
+          return current.concat([{ id: 'collection-' + index, name: '新集合 ' + index }]);
+        });
+        setDirty(true);
+      }, []);
+
+      const removeCollection = useCallback(index => {
+        setCollections(current => {
+          const removed = current[index];
+          if (removed !== undefined) {
+            setGroups(groupsNow => groupsNow.map(group => (
+              group.collection === removed.id ? Object.assign({}, group, { collection: '' }) : group
+            )));
+          }
+          return current.filter((_, i) => i !== index);
+        });
+        setDirty(true);
+      }, []);
+
+      const patchFlow = useCallback((index, patch) => {
+        setFlows(current => current.map((flow, i) => (i === index ? Object.assign({}, flow, patch) : flow)));
+        setDirty(true);
+      }, []);
+
+      const addFlow = useCallback(() => {
+        setFlows(current => {
+          let index = current.length + 1;
+          while (current.some(flow => flow.id === 'flow-' + index)) index += 1;
+          const next = current.concat([{
+            id: 'flow-' + index,
+            name: '新流程 ' + index,
+            description: '',
+            steps: [{
+              id: 'step-1', title: '第一步', owner: '', task: '', acceptance: '', dependsOn: [],
+            }],
+          }]);
+          setOpenFlow(next.length - 1);
+          return next;
+        });
+        setDirty(true);
+        setTab('flow');
+      }, []);
+
+      const removeFlow = useCallback(index => {
+        setFlows(current => current.filter((_, i) => i !== index));
+        setDirty(true);
+        setOpenFlow(-1);
+      }, []);
+
+      const patchStep = useCallback((flowIndex, stepIndex, patch) => {
+        setFlows(current => current.map((flow, i) => {
+          if (i !== flowIndex) return flow;
+          const steps = flow.steps.map((step, j) => (j === stepIndex ? Object.assign({}, step, patch) : step));
+          return Object.assign({}, flow, { steps });
+        }));
+        setDirty(true);
+      }, []);
+
+      const addStep = useCallback(flowIndex => {
+        setFlows(current => current.map((flow, i) => {
+          if (i !== flowIndex) return flow;
+          let index = flow.steps.length + 1;
+          while (flow.steps.some(step => step.id === 'step-' + index)) index += 1;
+          return Object.assign({}, flow, {
+            steps: flow.steps.concat([{
+              id: 'step-' + index, title: '步骤 ' + index, owner: '', task: '', acceptance: '', dependsOn: [],
+            }]),
+          });
+        }));
+        setDirty(true);
+      }, []);
+
+      const removeStep = useCallback((flowIndex, stepIndex) => {
+        setFlows(current => current.map((flow, i) => {
+          if (i !== flowIndex) return flow;
+          return Object.assign({}, flow, { steps: flow.steps.filter((_, j) => j !== stepIndex) });
+        }));
+        setDirty(true);
       }, []);
 
       const stopPolling = useCallback(key => {
@@ -393,6 +528,22 @@ window.__ModuleLoader__.load({
         return h('div', { className: 'ag-card', key: group.id }, head, members);
       }
 
+      function renderUseFolders() {
+        const buckets = collections.map(collection => ({
+          key: collection.id,
+          name: collection.name,
+          groups: groups.filter(group => group.collection === collection.id),
+        }));
+        const known = collections.map(collection => collection.id);
+        const loose = groups.filter(group => group.collection === '' || known.indexOf(group.collection) < 0);
+        if (loose.length > 0) buckets.push({ key: '__loose', name: '未分组', groups: loose });
+        return buckets.map(bucket => h('details', {
+          key: bucket.key, className: 'ag-folder', open: true,
+        },
+        h('summary', null, bucket.name, h('span', { className: 'ag-badge' }, bucket.groups.length + ' 组')),
+        h('div', { className: 'ag-folder-body' }, bucket.groups.map(renderUseCard))));
+      }
+
       function renderUse() {
         const master = h('div', { className: 'ag-card' },
           h('div', { className: 'ag-card-head' },
@@ -406,12 +557,24 @@ window.__ModuleLoader__.load({
               h('div', { className: 'ag-mini' },
                 '关闭后，主 Agent 不能调用 team_delegate、subagent、subagent_fork 或 workflow，只能自己完成。')),
             h(Button, { onClick: resetSession }, '恢复默认')));
+        const flowOptions = [{ value: '', label: '（不使用流程）' }].concat(
+          flows.map(flow => ({ value: flow.id, label: flow.name + '（' + flow.steps.length + ' 步）' })),
+        );
+        const flowRow = h('div', { className: 'ag-card' },
+          h('div', { className: 'ag-card-head' },
+            h('div', { className: 'ag-grow' },
+              h('strong', null, '本会话流程'),
+              h('div', { className: 'ag-mini' },
+                flows.length === 0
+                  ? '还没有保存的流程。到「流程」页新建后，这里就能选。'
+                  : '选中后流程会作为独立段落注入系统提示词，主 Agent 按步骤派活。')),
+            h(Select, { value: session.flowId || '', onChange: selectFlow, options: flowOptions })));
         const list = groups.length === 0
           ? [h('div', { key: 'empty', className: 'ag-empty' }, '还没有 Agent 组。切到「编辑定义」新建一组。')]
-          : groups.map(renderUseCard);
+          : (collections.length === 0 ? groups.map(renderUseCard) : renderUseFolders());
         const copy = async () => {
           try {
-            await navigator.clipboard.writeText(roster);
+            await navigator.clipboard.writeText(roster + (flowText === '' ? '' : '\n\n' + flowText));
             setNotice('队伍说明已复制。');
           } catch (failure) {
             setError('复制失败：' + messageOf(failure));
@@ -420,13 +583,16 @@ window.__ModuleLoader__.load({
         const preview = h('details', { className: 'ag-preview' },
           h('summary', null, '主 Agent 看到的队伍说明（roster）'),
           h('div', { className: 'ag-row', style: { marginTop: 8 } },
-            h(Button, { onClick: copy, disabled: roster === '' }, '复制')),
-          h('pre', { className: 'ag-pre' }, roster === '' ? '（本会话没有注入队伍说明）' : roster));
+            h(Button, { onClick: copy, disabled: roster === '' && flowText === '' }, '复制')),
+          h('pre', { className: 'ag-pre' },
+            (roster === '' ? '（本会话没有注入队伍说明）' : roster)
+            + (flowText === '' ? '' : '\n\n' + flowText)));
         return h('div', null,
           h('p', { className: 'ag-note' },
             '这些开关只影响本会话：关闭的组不会出现在主 Agent 的队伍说明里，也无法派活。当前可用成员 ' +
             enabledCount + ' 个。'),
           master,
+          flowRow,
           list,
           preview);
       }
@@ -549,6 +715,15 @@ window.__ModuleLoader__.load({
         const idBox = h('div', { style: { flex: '1 1 140px' } },
           h(Field, { label: '组 id', hint: '小写字母/数字/连字符' },
             h(Input, { value: group.id, onChange: value => patchGroup(groupIndex, { id: value }) })));
+        const collectionBox = h('div', { style: { flex: '1 1 160px' } },
+          h(Field, { label: '所属集合', hint: '面板里按集合折叠' },
+            h(Select, {
+              value: group.collection || '',
+              onChange: value => patchGroup(groupIndex, { collection: value }),
+              options: [{ value: '', label: '（未分组）' }].concat(
+                collections.map(item => ({ value: item.id, label: item.name })),
+              ),
+            })));
         const membersHead = h('div', { style: { marginTop: 12, display: 'flex', alignItems: 'center', gap: 8 } },
           h('strong', { style: { fontSize: 12.5 } }, '成员'),
           h('span', { className: 'ag-mini' }, '（' + group.agents.length + '）'),
@@ -558,7 +733,7 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'ag-mini', style: { marginTop: 8 } }, '还没有成员，主 Agent 无法向这一组派活。')
           : group.agents.map((agent, agentIndex) => renderAgentRow(group, agent, groupIndex, agentIndex));
         return h('div', null,
-          h('div', { className: 'ag-row', style: { marginTop: 10 } }, nameBox, idBox),
+          h('div', { className: 'ag-row', style: { marginTop: 10 } }, nameBox, idBox, collectionBox),
           h(Field, { label: '组说明' },
             h(Input, {
               value: group.description, placeholder: '这组负责什么，会写进主 Agent 的队伍说明',
@@ -594,6 +769,108 @@ window.__ModuleLoader__.load({
           open ? renderGroupEditor(group, groupIndex) : null);
       }
 
+      function renderCollections() {
+        const rows = collections.map((collection, index) => h('div', {
+          className: 'ag-row', key: collection.id, style: { marginTop: 8 },
+        },
+        h('div', { style: { flex: '1 1 200px' } },
+          h(Input, { value: collection.name, onChange: value => patchCollection(index, { name: value }) })),
+        h('span', { className: 'ag-code' }, collection.id),
+        h('span', { className: 'ag-mini' },
+          groups.filter(group => group.collection === collection.id).length + ' 组'),
+        h(Button, { variant: 'danger', onClick: () => removeCollection(index) }, '删除')));
+        return h('div', { className: 'ag-card' },
+          h('div', { className: 'ag-card-head' },
+            h('div', { className: 'ag-grow' },
+              h('strong', null, '组集合'),
+              h('div', { className: 'ag-mini' },
+                '集合只影响面板里的折叠分组（组太多时好找），不改变派活；一个组最多属于一个集合。')),
+            h(Button, { onClick: addCollection }, '+ 新建集合')),
+          collections.length === 0
+            ? h('div', { className: 'ag-mini', style: { marginTop: 8 } }, '还没有集合；新建后可以在每个组里选择所属集合。')
+            : rows);
+      }
+
+      function renderStepEditor(flow, flowIndex, step, stepIndex) {
+        const titleField = h('div', { style: { flex: '1 1 200px' } },
+          h(Field, { label: '标题' },
+            h(Input, { value: step.title, onChange: value => patchStep(flowIndex, stepIndex, { title: value }) })));
+        const ownerField = h('div', { style: { flex: '1 1 200px' } },
+          h(Field, { label: '负责人', hint: '组id/成员名' },
+            h(Input, {
+              value: step.owner, placeholder: 'sci-design/planner', list: 'ag-owners',
+              onChange: value => patchStep(flowIndex, stepIndex, { owner: value }),
+            })));
+        const acceptanceField = h(Field, { label: '验收', hint: '怎么算这一步完成' },
+          h(Input, {
+            value: step.acceptance, placeholder: '如：两版方案要素齐全且路线有实质差异',
+            onChange: value => patchStep(flowIndex, stepIndex, { acceptance: value }),
+          }));
+        return h('div', { className: 'ag-step', key: step.id },
+          h('div', { className: 'ag-step-head' },
+            h('strong', null, (stepIndex + 1) + '. ' + (step.title || '（未命名）')),
+            h('span', { className: 'ag-code' }, step.id),
+            h('div', { className: 'ag-grow' }),
+            h(Button, { variant: 'danger', onClick: () => removeStep(flowIndex, stepIndex) }, '删除')),
+          h('div', { className: 'ag-row', style: { marginTop: 8 } }, titleField, ownerField),
+          h(Field, { label: '任务', hint: '派给成员时附带的说明' },
+            h(Textarea, {
+              value: step.task, rows: 3,
+              onChange: value => patchStep(flowIndex, stepIndex, { task: value }),
+            })),
+          acceptanceField);
+      }
+
+      function renderFlowCard(flow, index) {
+        const open = openFlow === index;
+        const selected = (session.flowId || '') === flow.id;
+        const head = h('div', { className: 'ag-card-head' },
+          h(Button, { onClick: () => setOpenFlow(open ? -1 : index) }, open ? '收起' : '编辑'),
+          h('div', { className: 'ag-grow' },
+            h('strong', null, flow.name),
+            ' ',
+            h('span', { className: 'ag-code' }, flow.id),
+            h('div', { className: 'ag-mini' },
+              (flow.description || '（无说明）') + ' · ' + flow.steps.length + ' 步'),
+            selected ? h('div', { className: 'ag-ok' }, '本会话正在使用这个流程') : null),
+          selected ? null : h(Button, { onClick: () => selectFlow(flow.id) }, '用于本会话'),
+          h(Button, { variant: 'danger', onClick: () => removeFlow(index) }, '删除'));
+        const body = open
+          ? h('div', { style: { marginTop: 10 } },
+            h('div', { className: 'ag-row' },
+              h('div', { style: { flex: '1 1 200px' } },
+                h(Field, { label: '流程名' },
+                  h(Input, { value: flow.name, onChange: value => patchFlow(index, { name: value }) }))),
+              h('div', { style: { flex: '1 1 140px' } },
+                h(Field, { label: '流程 id', hint: '小写字母/数字/连字符' },
+                  h(Input, { value: flow.id, onChange: value => patchFlow(index, { id: value }) })))),
+            h(Field, { label: '流程说明' },
+              h(Input, {
+                value: flow.description, placeholder: '这套流程适合什么任务',
+                onChange: value => patchFlow(index, { description: value }),
+              })),
+            flow.steps.map((step, stepIndex) => renderStepEditor(flow, index, step, stepIndex)),
+            h('div', { className: 'ag-row', style: { marginTop: 8 } },
+              h(Button, { onClick: () => addStep(index) }, '+ 添加步骤')))
+          : null;
+        return h('div', { className: 'ag-flowcard', key: flow.id }, head, body);
+      }
+
+      function renderFlows() {
+        const cards = flows.map(renderFlowCard);
+        const addRow = h('div', { className: 'ag-row', style: { marginTop: 4 } },
+          h(Button, { onClick: addFlow }, '+ 新建流程'));
+        const preview = h('details', { className: 'ag-preview' },
+          h('summary', null, '主 Agent 看到的流程说明'),
+          h('pre', { className: 'ag-pre' }, flowText === '' ? '（本会话没有选择流程）' : flowText));
+        return h('div', null,
+          h('p', { className: 'ag-note' },
+            '流程会保存进同一个数据文件，可以存很多条；每个会话最多选一条，选中后作为独立段落注入系统提示词。'),
+          cards,
+          addRow,
+          preview);
+      }
+
       function renderEdit() {
         const cards = groups.map((group, index) => renderGroupCard(group, index));
         const addRow = h('div', { className: 'ag-row', style: { marginTop: 4 } },
@@ -602,13 +879,14 @@ window.__ModuleLoader__.load({
           h('p', { className: 'ag-note' },
             '定义是全局的：所有会话共用这份名单，对话里只决定启用哪些组。' +
             '模型与提示词留空时，模型继承父会话，提示词只保留下面的角色说明。'),
+          renderCollections(),
           cards,
           addRow);
       }
 
       const body = loading
         ? h('div', { className: 'ag-empty' }, h('span', { className: 'ag-spin' }), ' 读取配置…')
-        : (tab === 'use' ? renderUse() : renderEdit());
+        : (tab === 'use' ? renderUse() : tab === 'flow' ? renderFlows() : renderEdit());
 
       const tabs = h('div', { className: 'ag-tabs' }, TABS.map(item => h('button', {
         key: item.id, type: 'button', className: 'ag-tab',
@@ -619,15 +897,17 @@ window.__ModuleLoader__.load({
       const footer = h('div', { className: 'ag-foot' },
         h('span', { className: 'ag-mini' }, dirty ? '有未保存的定义修改' : '定义已保存'),
         h('div', { className: 'ag-grow' }),
-        tab === 'edit' ? h(Button, { onClick: save, disabled: busy || !dirty, variant: 'primary' },
-          busy ? '保存中…' : '保存定义') : null,
+        tab === 'use' ? null : h(Button, { onClick: save, disabled: busy || !dirty, variant: 'primary' },
+          busy ? '保存中…' : '保存定义'),
         h(Button, { onClick: onClose }, '关闭'));
 
+      const ownerOptions = groups.flatMap(group => group.agents.map(agent => group.id + '/' + agent.name));
       const datalists = h('div', { style: { display: 'none' } },
         h('datalist', { id: 'ag-models' },
           ['deepseek-chat', 'deepseek-reasoner'].map(value => h('option', { key: value, value }))),
         h('datalist', { id: 'ag-providers' }, h('option', { value: 'deepseek' })),
-        h('datalist', { id: 'ag-efforts' }, ['low', 'medium', 'high'].map(value => h('option', { key: value, value }))));
+        h('datalist', { id: 'ag-efforts' }, ['low', 'medium', 'high'].map(value => h('option', { key: value, value }))),
+        h('datalist', { id: 'ag-owners' }, ownerOptions.map(value => h('option', { key: value, value }))));
 
       return h(Drawer, {
         title: 'Agent 组',

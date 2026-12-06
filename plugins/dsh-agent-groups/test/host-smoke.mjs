@@ -59,14 +59,16 @@ await new Promise(resolve => setTimeout(resolve, 100))
 const report = []
 const check = (name, value) => report.push([name, value])
 
-check('section registered', sections.length === 1)
+const rosterSection = sections.find(section => section.name === 'agent-groups:roster')
+const flowSection = sections.find(section => section.name === 'agent-groups:flow')
+check('sections registered', rosterSection !== undefined && flowSection !== undefined)
 check('tool registered', tools.has('team_delegate'))
 check('guard registered', guards.length === 1)
 check('routes registered', routes.size === 6)
 
-const roster = sections[0].text({ agent })
+const roster = rosterSection.text({ agent })
 check('roster for root', typeof roster === 'string' && roster.includes('开发组') && roster.includes('dev/frontend'))
-const childRoster = sections[0].text({ agent: childAgent })
+const childRoster = rosterSection.text({ agent: childAgent })
 check('no roster for child', childRoster === '')
 
 const tool = tools.get('team_delegate')
@@ -99,12 +101,22 @@ const state = await call('state', { sessionId: 's1' })
 check('state returns groups', state.ok === true && state.value.groups.length === 2)
 check('state session enabled dev', state.value.session.enabled.join(',') === 'dev')
 check('state carries roster', typeof state.value.roster === 'string' && state.value.roster.includes('dev/frontend'))
+check('state carries collection', state.value.collections.length === 1 && state.value.collections[0].id === 'product')
+check('state carries seed flow', state.value.flows.some(flow => flow.id === 'review-loop'))
+
+const picked = await call('session', { sessionId: 's1', enabled: ['dev'], allowNewAgents: true, flowId: 'review-loop' })
+check('flow selected for session', picked.ok === true && picked.value.session.flowId === 'review-loop')
+const flowText = flowSection.text({ agent })
+check('flow section rendered', flowText.includes('本会话流程') && flowText.includes('dev/frontend') && flowText.includes('验收'))
+check('flow hidden for child', flowSection.text({ agent: childAgent }) === '')
+const pickedState = await call('state', { sessionId: 's1' })
+check('state carries flow text', typeof pickedState.value.flow === 'string' && pickedState.value.flow.includes('实现 → 评审'))
 
 const off = await call('session', { sessionId: 's1', enabled: ['dev'], allowNewAgents: false })
 check('session persisted', off.ok === true && off.value.session.allowNewAgents === false)
 const guardReason = guards[0]({ name: 'subagent', agent })
 check('guard denies when locked', typeof guardReason === 'string' && guardReason.includes('已关闭'))
-const lockedRoster = sections[0].text({ agent })
+const lockedRoster = rosterSection.text({ agent })
 check('locked roster text', lockedRoster.includes('已关闭') && !lockedRoster.includes('dev/frontend'))
 
 let guardDenied = ''
@@ -120,10 +132,20 @@ const saved = await call('save', {
   groups: [
     { id: 'qa', name: '质量组', description: '测试', enabledByDefault: true, agents: [{ name: 'tester', title: '测试', purpose: '跑测试' }] },
   ],
+  collections: [{ id: 'qa-pack', name: '质量集合' }],
+  flows: [{ id: 'qa-flow', name: '测试流程', description: '跑一遍测试', steps: [{ id: 'step-1', title: '跑测试', owner: 'qa/tester', task: '跑测试', acceptance: '全部通过' }] }],
 })
 check('save accepted', saved.ok === true && saved.value.groups.length === 1)
+check('save keeps collections', saved.ok === true && saved.value.collections.length === 1 && saved.value.collections[0].id === 'qa-pack')
+check('save keeps flows', saved.ok === true && saved.value.flows.length === 1 && saved.value.flows[0].steps.length === 1)
 const invalid = await call('save', { sessionId: 's1', groups: [{ id: 'Bad Id', name: 'x', agents: [] }] })
 check('invalid id rejected', invalid.ok === false && invalid.error.message.includes('不合法'))
+const invalidFlow = await call('save', {
+  sessionId: 's1',
+  groups: [{ id: 'qa', name: '质量组', agents: [] }],
+  flows: [{ id: 'Bad Id', name: 'x', steps: [] }],
+})
+check('invalid flow rejected', invalidFlow.ok === false && invalidFlow.error.message.includes('流程 id'))
 
 const opt = await call('optimize/start', { sessionId: 's1', groupId: 'qa', agentName: 'tester' })
 check('optimize started', opt.ok === true && typeof opt.value.child === 'string')

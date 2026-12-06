@@ -20,6 +20,7 @@ import {
 } from './lib/store.js'
 import {
   delegationPrompt,
+  flowSection,
   optimizerChildName,
   optimizerPrompt,
   rosterSection,
@@ -117,6 +118,18 @@ export function apply(ctx) {
       return rosterSection(document, rootKey(agent) ?? agent.session.id)
     },
   }), 'agent-groups: roster section')
+
+  // The selected flow is its own section so switching flows changes only that block.
+  ctx.effect(() => ctx.systemPrompt.section({
+    name: 'agent-groups:flow',
+    order: ROSTER_ORDER + 1,
+    interpolate: false,
+    text: ({ agent }) => {
+      if (agent === undefined || document === undefined) return ''
+      if (agent.session?.header?.parentSession !== undefined) return ''
+      return flowSection(document, rootKey(agent) ?? agent.session.id)
+    },
+  }), 'agent-groups: flow section')
 
   // ------------------------------------------------------------------- gating
 
@@ -227,8 +240,11 @@ export function apply(ctx) {
 
   const stateFor = (current, sessionId) => ({
     groups: current.groups,
+    collections: current.collections,
+    flows: current.flows,
     session: sessionState(current, sessionId),
     roster: rosterSection(current, sessionId),
+    flow: flowSection(current, sessionId),
     meta: { store: storePath(), sessionKey: sessionId },
   })
 
@@ -252,6 +268,42 @@ export function apply(ctx) {
     }
   }
 
+  const validateCollections = collections => {
+    if (!Array.isArray(collections)) throw new Error('collections must be an array')
+    const ids = new Set()
+    for (const item of collections) {
+      if (typeof item?.id !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(item.id)) {
+        throw new Error(`集合 id 不合法：「${String(item?.id ?? '')}」。规则同组 id。`)
+      }
+      if (ids.has(item.id)) throw new Error(`集合 id 重复：「${item.id}」。`)
+      ids.add(item.id)
+    }
+  }
+
+  const validateFlows = flows => {
+    if (!Array.isArray(flows)) throw new Error('flows must be an array')
+    const ids = new Set()
+    for (const flow of flows) {
+      if (typeof flow?.id !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(flow.id)) {
+        throw new Error(`流程 id 不合法：「${String(flow?.id ?? '')}」。规则同组 id。`)
+      }
+      if (ids.has(flow.id)) throw new Error(`流程 id 重复：「${flow.id}」。`)
+      ids.add(flow.id)
+      const stepIds = new Set()
+      const steps = Array.isArray(flow.steps) ? flow.steps : []
+      for (const step of steps) {
+        if (typeof step?.id === 'string' && step.id !== '') {
+          if (!/^[a-z][a-z0-9-]{0,31}$/.test(step.id)) throw new Error(`步骤 id 不合法：「${step.id}」（流程 ${flow.id}）。`)
+          if (stepIds.has(step.id)) throw new Error(`步骤 id 重复：「${step.id}」（流程 ${flow.id}）。`)
+          stepIds.add(step.id)
+        }
+        if (step?.owner !== undefined && typeof step.owner !== 'string') {
+          throw new Error(`步骤负责人必须是字符串（流程 ${flow.id}）。`)
+        }
+      }
+    }
+  }
+
   const handlers = {
     async state(payload) {
       const current = await load()
@@ -262,9 +314,15 @@ export function apply(ctx) {
       const sessionId = resolveKey(String(payload.sessionId ?? ''))
       validateGroups(payload.groups)
       const current = await load()
+      const collections = payload.collections === undefined ? current.collections : payload.collections
+      const flows = payload.flows === undefined ? current.flows : payload.flows
+      validateCollections(collections)
+      validateFlows(flows)
       const next = {
         ...current,
         groups: payload.groups,
+        collections,
+        flows,
       }
       const saved = await persist(next)
       return stateFor(saved, sessionId)
@@ -284,6 +342,9 @@ export function apply(ctx) {
           [sessionId]: {
             enabled,
             allowNewAgents: payload.allowNewAgents !== false,
+            flowId: typeof payload.flowId === 'string'
+              ? payload.flowId
+              : sessionState(current, sessionId).flowId,
             updatedAt: Date.now(),
           },
         },

@@ -171,19 +171,38 @@ const seedGroups = [
 
 const calls = []
 const rosterText = '## Agent 组\n- dev/frontend — 前端实现'
+const seedCollections = [{ id: 'research', name: '研究集合' }]
+const seedFlows = [{
+  id: 'week-loop', name: '周迭代', description: '每周一轮',
+  steps: [{ id: 'step-1', title: '设计', owner: 'dev/frontend', task: '出方案', acceptance: '有方案', dependsOn: [] }],
+}]
+const flowTextOf = flowId => (flowId ? '## 本会话流程：周迭代' : '')
 const rpc = async (endpoint, payload) => {
   calls.push([endpoint, payload])
   if (endpoint === 'state') {
-    return { groups: seedGroups, session: { enabled: ['dev'], allowNewAgents: true }, roster: rosterText }
+    return {
+      groups: seedGroups, collections: seedCollections, flows: seedFlows,
+      session: { enabled: ['dev'], allowNewAgents: true, flowId: '' }, roster: rosterText, flow: '',
+    }
   }
   if (endpoint === 'session') {
-    return { groups: seedGroups, session: { enabled: payload.enabled, allowNewAgents: payload.allowNewAgents }, roster: rosterText }
+    return {
+      groups: seedGroups, collections: seedCollections, flows: seedFlows,
+      session: { enabled: payload.enabled, allowNewAgents: payload.allowNewAgents, flowId: payload.flowId || '' },
+      roster: rosterText, flow: flowTextOf(payload.flowId),
+    }
   }
   if (endpoint === 'session/reset') {
-    return { groups: seedGroups, session: { enabled: ['dev'], allowNewAgents: true }, roster: rosterText }
+    return {
+      groups: seedGroups, collections: seedCollections, flows: seedFlows,
+      session: { enabled: ['dev'], allowNewAgents: true, flowId: '' }, roster: rosterText, flow: '',
+    }
   }
   if (endpoint === 'save') {
-    return { groups: payload.groups, session: { enabled: ['dev'], allowNewAgents: true }, roster: rosterText }
+    return {
+      groups: payload.groups, collections: payload.collections || seedCollections, flows: payload.flows || seedFlows,
+      session: { enabled: ['dev'], allowNewAgents: true, flowId: '' }, roster: rosterText, flow: '',
+    }
   }
   if (endpoint === 'optimize/start') return { key: 'dev/frontend', child: 'prompt-frontend' }
   if (endpoint === 'optimize/status') return { status: 'done', text: '更具体的提示词', error: '' }
@@ -268,6 +287,36 @@ tree = await renderPanel()
 const masterAfterReset = findAll(tree, node => node.tag === 'button' && node.props.role === 'switch')[0]
 check('reset persisted', calls.some(call => call[0] === 'session/reset'))
 check('reset restores switch', masterAfterReset.props['aria-checked'] === 'true')
+
+// ------------------------------------------------------- collections & flow
+const folders = findAll(tree, node => node.tag === 'details' && node.props.className === 'ag-folder')
+check('collections folded', folders.length >= 1 && textOf(folders[0]).includes('研究集合'))
+const useSelects = findAll(tree, node => node.tag === 'select')
+check('flow selector present', useSelects.length >= 1)
+useSelects[0].props.onChange({ target: { value: 'week-loop' } })
+await new Promise(resolve => setTimeout(resolve, 20))
+tree = await renderPanel()
+const flowCall = calls.filter(call => call[0] === 'session').pop()
+check('flow selected persisted', flowCall !== undefined && flowCall[1].flowId === 'week-loop')
+check('flow preview updated', textOf(tree).includes('本会话流程：周迭代'))
+
+// -------------------------------------------------------------- flow tab
+const flowTab = findAll(tree, node => node.tag === 'button' && node.props.className === 'ag-tab')[2]
+flowTab.props.onClick()
+tree = await renderPanel()
+const flowTabText = textOf(tree)
+check('flow tab lists flows', flowTabText.includes('周迭代') && flowTabText.includes('新建流程'))
+const addFlowButton = findAll(tree, node => node.tag === 'button' && textOf(node) === '+ 新建流程')[0]
+addFlowButton.props.onClick()
+tree = await renderPanel()
+const saveFlow = findAll(tree, node => node.tag === 'button' && textOf(node) === '保存定义')[0]
+check('flow save button present', saveFlow !== undefined)
+saveFlow.props.onClick()
+await new Promise(resolve => setTimeout(resolve, 30))
+tree = await renderPanel()
+const flowSaveCall = calls.filter(call => call[0] === 'save').pop()
+check('flow saved with collections',
+  flowSaveCall !== undefined && flowSaveCall[1].flows.length === 2 && flowSaveCall[1].collections !== undefined)
 
 // ----------------------------------------------------------------- edit tab
 const editTab = findAll(tree, node => node.tag === 'button' && node.props.className === 'ag-tab')[1]

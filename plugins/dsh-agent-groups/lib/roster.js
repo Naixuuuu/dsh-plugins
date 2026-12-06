@@ -2,7 +2,7 @@
  * Text the model sees, derived from one document + one conversation.
  * Pure functions: no Harness imports, no I/O.
  */
-import { enabledMembers, sessionState } from './store.js'
+import { enabledMembers, selectedFlow, sessionState } from './store.js'
 
 const MAX_ROSTER_MEMBERS = 60
 
@@ -50,8 +50,38 @@ export function rosterSection(document, sessionId) {
   return lines.join('\n')
 }
 
-/** Build one child's task prompt from its configured role and the delegated task. */
-export function delegationPrompt(member, task) {
+/**
+ * Render the saved flow selected for this conversation, or '' when none is selected.
+ * The flow names the order and the owner of every step, so the main agent delegates
+ * along it instead of inventing its own plan.
+ */
+export function flowSection(document, sessionId) {
+  const flow = selectedFlow(document, sessionId)
+  if (flow === undefined || flow.steps.length === 0) return ''
+  const lines = [
+    `## 本会话流程：${flow.name}`,
+    flow.description === '' ? '' : flow.description,
+    '按下面的顺序推进；每一步只派给括号里的成员，用 `team_delegate`，把上一步的交付作为下一步的输入。',
+    '',
+  ]
+  flow.steps.forEach((step, index) => {
+    const owner = step.owner === '' ? '（未指定负责人）' : `「${step.owner}」`
+    lines.push(`${index + 1}. ${step.title} → ${owner}`)
+    if (step.task !== '') lines.push(`   任务：${step.task}`)
+    if (step.acceptance !== '') lines.push(`   验收：${step.acceptance}`)
+    if (step.dependsOn.length > 0) lines.push(`   依赖：${step.dependsOn.join('、')}`)
+  })
+  lines.push(
+    '',
+    '流程规则：',
+    '- 严格按顺序，不要跳步；某一步没通过验收就退回同一步返工，不要顺手发明新步骤。',
+    '- 每一步交付后，把要传给下一步的关键结论转述给下一个成员（它看不到本对话）。',
+    '- 用户中途改了目标时，先停下来说清影响，再决定是否重排流程。',
+  )
+  return lines.join('\n')
+}
+
+/** Build one child's task prompt from its configured role and the delegated task. */export function delegationPrompt(member, task) {
   const { group, agent } = member
   const parts = []
   if (agent.prompt.trim() !== '') parts.push(agent.prompt.trim())

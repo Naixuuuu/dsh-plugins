@@ -1,8 +1,8 @@
 /**
- * Durable store for agent groups.
+ * Durable store for agent groups, group collections and saved flows.
  *
  * The whole document is one JSON file in the profile directory:
- *   { version, groups: [...], sessions: { [sessionId]: { enabled, allowNewAgents } }, optimize: {...} }
+ *   { version, groups: [...], collections: [...], flows: [...], sessions: {...}, optimize: {...} }
  *
  * Nothing here imports a Harness package: the plugin must load from a linked
  * workspace directory where only Node builtins resolve.
@@ -11,9 +11,12 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-export const DOC_VERSION = 1
+export const DOC_VERSION = 2
 const MAX_GROUPS = 24
 const MAX_AGENTS = 24
+const MAX_COLLECTIONS = 24
+const MAX_FLOWS = 24
+const MAX_STEPS = 40
 const MAX_PROMPT = 20000
 const MAX_SESSIONS = 500
 const MAX_OPTIMIZE = 40
@@ -55,11 +58,15 @@ function seedAgent(name, title, purpose, when, prompt) {
 export function seedDocument() {
   return {
     version: DOC_VERSION,
+    collections: [
+      { id: 'product', name: '产品研发' },
+    ],
     groups: [
       {
         id: 'dev',
         name: '开发组',
         description: '研发小组：实现、自测与评审，可按任务并行拆活。',
+        collection: 'product',
         enabledByDefault: true,
         agents: [
           seedAgent(
@@ -89,6 +96,7 @@ export function seedDocument() {
         id: 'design',
         name: '设计组',
         description: '设计小组：交互、视觉与交付物，产出可打开的稿子。',
+        collection: 'product',
         enabledByDefault: false,
         agents: [
           seedAgent(
@@ -105,6 +113,31 @@ export function seedDocument() {
             '界面需要定稿或需要视觉打磨时。',
             '你是视觉设计师。沿用项目现有的设计语言，给出具体的尺寸、间距、色值与字体层级；交付 HTML/CSS 原型或图片，并说明取舍。',
           ),
+        ],
+      },
+    ],
+    flows: [
+      {
+        id: 'review-loop',
+        name: '实现 → 评审 → 返工',
+        description: '先让实现组落地，再由评审组只读验收，未通过就退回同一组返工。',
+        steps: [
+          {
+            id: 'step-1',
+            title: '实现',
+            owner: 'dev/frontend',
+            task: '按需求完成实现，给出改动文件、验证方式与未覆盖的风险。',
+            acceptance: '改动可运行，且有可复现的验证步骤',
+            dependsOn: [],
+          },
+          {
+            id: 'step-2',
+            title: '评审',
+            owner: 'dev/reviewer',
+            task: '只读评审上一环的实现：跑测试、看 diff，逐条指出问题并给出「可以合并 / 需要返工」的结论。',
+            acceptance: '结论明确，问题带位置与修改建议',
+            dependsOn: ['step-1'],
+          },
         ],
       },
     ],
@@ -130,14 +163,51 @@ function normalizeAgent(raw, index) {
   }
 }
 
+function collectionId(value) {
+  const raw = text(value, 32).trim().toLowerCase()
+  return ID_PATTERN.test(raw) ? raw : ''
+}
+
 function normalizeGroup(raw, index) {
   const agents = Array.isArray(raw?.agents) ? raw.agents.slice(0, MAX_AGENTS) : []
   return {
     id: id(raw?.id, `group-${index + 1}`),
     name: text(raw?.name, 80) || `组 ${index + 1}`,
     description: text(raw?.description, 400),
+    collection: collectionId(raw?.collection),
     enabledByDefault: raw?.enabledByDefault === true,
     agents: agents.map(normalizeAgent),
+  }
+}
+
+function normalizeCollection(raw, index) {
+  return {
+    id: id(raw?.id, `collection-${index + 1}`),
+    name: text(raw?.name, 80) || `集合 ${index + 1}`,
+  }
+}
+
+function normalizeStep(raw, index) {
+  const dependsOn = Array.isArray(raw?.dependsOn)
+    ? raw.dependsOn.filter(item => typeof item === 'string').slice(0, MAX_STEPS)
+    : []
+  return {
+    id: id(raw?.id, `step-${index + 1}`),
+    title: text(raw?.title, 120) || `步骤 ${index + 1}`,
+    owner: text(raw?.owner, 96),
+    task: text(raw?.task, 4000),
+    acceptance: text(raw?.acceptance, 600),
+    dependsOn,
+  }
+}
+
+function normalizeFlow(raw, index) {
+  const steps = Array.isArray(raw?.steps) ? raw.steps.slice(0, MAX_STEPS) : []
+  return {
+    id: id(raw?.id, `flow-${index + 1}`),
+    name: text(raw?.name, 80) || `流程 ${index + 1}`,
+    description: text(raw?.description, 400),
+    steps: steps.map(normalizeStep),
   }
 }
 
@@ -155,28 +225,40 @@ function dedupe(rows, prefix, syncName = false) {
 /** Coerce unknown JSON into the current document shape. */
 export function normalizeDocument(raw) {
   const groups = Array.isArray(raw?.groups) ? raw.groups.slice(0, MAX_GROUPS).map(normalizeGroup) : []
+  const collections = Array.isArray(raw?.collections)
+    ? raw.collections.slice(0, MAX_COLLECTIONS).map(normalizeCollection)
+    : []
+  const flows = Array.isArray(raw?.flows) ? raw.flows.slice(0, MAX_FLOWS).map(normalizeFlow) : []
+  const normalizedCollections = dedupe(collections, 'collection')
+  const collectionIds = new Set(normalizedCollections.map(item => item.id))
   const document = {
     version: DOC_VERSION,
+    collections: normalizedCollections,
     groups: dedupe(groups, 'group').map(group => ({
       ...group,
+      collection: collectionIds.has(group.collection) ? group.collection : '',
       agents: dedupe(group.agents, 'agent', true),
     })),
+    flows: dedupe(flows.map(flow => ({ ...flow, steps: dedupe(flow.steps, 'step') })), 'flow'),
     sessions: {},
     optimize: {},
   }
+  const flowIds = new Set(document.flows.map(flow => flow.id))
   const sessions = raw?.sessions !== null && typeof raw?.sessions === 'object' ? raw.sessions : {}
   for (const [sessionId, value] of Object.entries(sessions).slice(0, MAX_SESSIONS)) {
     if (typeof sessionId !== 'string' || sessionId === '') continue
     const enabled = Array.isArray(value?.enabled)
       ? value.enabled.filter(item => typeof item === 'string').slice(0, MAX_GROUPS)
       : undefined
+    const flowId = text(value?.flowId, 64)
     document.sessions[sessionId] = {
       enabled,
       allowNewAgents: value?.allowNewAgents !== false,
+      flowId: flowIds.has(flowId) ? flowId : '',
       updatedAt: Number.isFinite(value?.updatedAt) ? value.updatedAt : 0,
     }
   }
-  const optimize = raw?.optimize !== null && typeof raw?.optimize === 'object' ? raw.optimize : {}
+  const optimize = raw?.optimize !== null && typeof raw.optimize === 'object' ? raw.optimize : {}
   for (const [key, value] of Object.entries(optimize).slice(-MAX_OPTIMIZE)) {
     if (typeof key !== 'string' || typeof value !== 'object' || value === null) continue
     document.optimize[key] = {
@@ -194,10 +276,19 @@ export function normalizeDocument(raw) {
 export function sessionState(document, sessionId) {
   const stored = document.sessions[sessionId]
   const enabled = stored?.enabled ?? document.groups.filter(group => group.enabledByDefault).map(group => group.id)
+  const flowId = stored?.flowId ?? ''
   return {
     enabled: enabled.filter(groupId => document.groups.some(group => group.id === groupId)),
     allowNewAgents: stored?.allowNewAgents !== false,
+    flowId: document.flows.some(flow => flow.id === flowId) ? flowId : '',
   }
+}
+
+/** The saved flow selected for this conversation, if any. */
+export function selectedFlow(document, sessionId) {
+  const { flowId } = sessionState(document, sessionId)
+  if (flowId === '') return undefined
+  return document.flows.find(flow => flow.id === flowId)
 }
 
 /** Every enabled member, addressed as `group-id/agent-name`. */

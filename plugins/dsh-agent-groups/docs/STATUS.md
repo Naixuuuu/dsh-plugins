@@ -13,10 +13,12 @@
   - `conversation.hero.frame` 里的顶栏：会话标题栏下面一行「Agent 组」按钮，点开、再点收起，展开时按钮带 ▾；空白首页不显示。
   - 面板长在按钮下面（对话区最上方，占满一列宽度），把消息往下挤而不是遮住；本会话开关、总开关、恢复默认、roster 预览/复制、组与成员编辑器、AI 优化按钮与候选回填、数据文件诊断行。Esc / × 可关。
   - `conversation.session.header.actions` 里的隐形条目：只把当前 Session id 交给顶栏（该 slot 的 `inject` 工厂是唯一能拿到会话 id 的地方），不渲染任何内容。
+  - 组集合：组带 `collection` 字段；「本会话」页把组按集合折叠成 `<details>` 菜单，「编辑定义」页维护集合（新建/改名/删除）。
+  - 流程：`flows` 保存多套模板（步骤：标题/负责人/任务/验收/依赖）；「流程」页编辑，「本会话」页选择；选中后在系统提示词里单独成段。
 - 校验
-  - `test/host-smoke.mjs`：mock ctx 下 23/23。
-  - `test/client-smoke.mjs`：假 React 渲染器下 34/34（含顶栏渲染、首页隐藏、开关、保存、优化轮询、恢复默认、roster 预览）。
-  - `client.js` 解析检查通过（Electron `ELECTRON_RUN_AS_NODE` 下 `new Function`）。
+  - `test/host-smoke.mjs`：mock ctx 下 32/32（含集合、流程选区、流程段落、校验拒绝）。
+  - `test/client-smoke.mjs`：假 React 渲染器下 41/41（含集合折叠、流程选择、流程编辑保存）。
+  - 四个 JS 文件解析检查通过。
 
 ## 已验证
 
