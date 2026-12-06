@@ -971,31 +971,52 @@ window.__ModuleLoader__.load({
 
     function AgentGroupsTopLayer({ hero, rpc, children, t }) {
       const state = useOverlayState();
-      if (hero || !state.sessionId) return children;
-      const open = state.open && state.sessionId !== '';
-      const bar = h('div', { className: 'ag-topbar' },
-        h('div', { className: 'ag-topbar-row' },
-          h('button', {
-            type: 'button', className: 'ag-dock', 'data-open': open ? 'true' : 'false',
-            title: open ? '收起 Agent 组面板' : 'Agent 组：选择本会话可用的组、编辑成员、控制派活',
-            'aria-expanded': open ? 'true' : 'false',
-            onClick: () => overlay.set(open ? { open: false } : { open: true }),
-          },
-          h('span', { className: 'ag-dot' }),
-          t ? t('dock') : 'Agent 组',
-          h('span', { className: 'ag-caret', 'aria-hidden': 'true' }, open ? '▾' : '▴'))),
-        open
-          ? h('div', { className: 'ag-topbar-body' },
-            h(AgentGroupsDialog, {
-              sessionId: state.sessionId,
-              rpc,
-              onClose: () => overlay.set({ open: false }),
-            }))
-          : null);
+      // The header entry publishes the Session id, but it can mount before the binding exists
+      // (a fresh page load), leaving the store empty. The conversation body declares the id on
+      // `data-conversation-session`, so the layer reads it from its own parent as a second,
+      // load-order independent source.
+      const [bodySessionId, setBodySessionId] = useState('');
+      const nodeRef = useRef(null);
+      const applyNode = useCallback(node => {
+        nodeRef.current = node;
+        const host = node === null ? null : node.parentElement;
+        const found = host === null ? null : host.querySelector('[data-conversation-session]');
+        const next = found === null ? '' : (found.getAttribute('data-conversation-session') || '');
+        setBodySessionId(current => (current === next ? current : next));
+      }, []);
+      useEffect(() => {
+        if (nodeRef.current !== null) applyNode(nodeRef.current);
+      }, [hero, applyNode]);
+
+      const sessionId = bodySessionId !== '' ? bodySessionId : (state.sessionId || '');
+      const open = sessionId !== '' && state.open;
+      const bar = (hero || sessionId === '')
+        ? null
+        : h('div', { className: 'ag-topbar' },
+          h('div', { className: 'ag-topbar-row' },
+            h('button', {
+              type: 'button', className: 'ag-dock', 'data-open': open ? 'true' : 'false',
+              title: open ? '收起 Agent 组面板' : 'Agent 组：选择本会话可用的组、编辑成员、控制派活',
+              'aria-expanded': open ? 'true' : 'false',
+              onClick: () => {
+                if (overlay.state.sessionId !== sessionId) overlay.set({ sessionId });
+                overlay.set(open ? { open: false } : { open: true });
+              },
+            },
+            h('span', { className: 'ag-dot' }),
+            t ? t('dock') : 'Agent 组',
+            h('span', { className: 'ag-caret', 'aria-hidden': 'true' }, open ? '▾' : '▴'))),
+          open
+            ? h('div', { className: 'ag-topbar-body' },
+              h(AgentGroupsDialog, {
+                sessionId,
+                rpc,
+                onClose: () => overlay.set({ open: false }),
+              }))
+            : null);
       return h(React.Fragment, null,
         h('style', null, css),
-        bar,
-        children);
+        h('div', { ref: applyNode, style: { display: 'contents' } }, bar, children));
     }
 
     // -------------------------------------------------------------- plugin body

@@ -23,6 +23,7 @@
 ## 已验证
 
 - Desktop 0.2.2-rc.5 真实 GUI：顶栏出现在会话标题栏正下方，面板在其下方展开、把消息下挤，再点按钮/× 收起；切换会话后顶栏跟随。
+- 顶栏的会话 id 有两个来源：header.actions 的 inject，以及从会话 body 的 `data-conversation-session` 读到的兜底值（硬刷新后 header 入口可能早于绑定挂载，只有前者会空）。
 
 ## 未验证
 

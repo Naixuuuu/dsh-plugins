@@ -249,7 +249,8 @@ const dockButton = findAll(tree, node => node.tag === 'button' && node.props.cla
 check('dock button rendered', dockButton !== undefined)
 check('dock label', textOf(dockButton).includes('dock'))
 check('body kept under the bar', textOf(tree).includes('BODY'))
-check('hidden on home', textOf(await render(Top, { hero: true, rpc: injected.rpc }, React.createElement('div', null, 'BODY'))) === 'BODY')
+const homeTree = await render(Top, { hero: true, rpc: injected.rpc }, React.createElement('div', null, 'BODY'))
+check('hidden on home', findAll(homeTree, node => node.tag === 'button' && node.props.className === 'ag-dock').length === 0)
 
 // -------------------------------------------------------------- open panel
 
