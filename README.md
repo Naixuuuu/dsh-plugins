@@ -9,17 +9,18 @@
 | [`plugins/dsh-github`](plugins/dsh-github/README.md) | `@local/dsh-github` | 1.0.0 | Host 插件 | 9 个 GitHub 工具：登录/状态/登出，仓库增删改查，单文件提交 |
 | [`plugins/dsh-agent-groups`](plugins/dsh-agent-groups/README.md) | `dsh-agent-groups` | 0.1.0 | Host + Client 插件 | 按对话启用「Agent 组」，编辑成员的模型与提示词，`team_delegate` 派活与禁止新建的 guard |
 | [`plugins/dsh-codex-parity`](plugins/dsh-codex-parity/README.md) | `dsh-codex-parity` | 1.0.0 | 纯配置 bundle | 电脑操作（`cua_driver_native__*`）+ 浏览器控制（`mcp__chrome-devtools-mcp__*`） |
-| [`plugins/dsh-plugin-shelf`](plugins/dsh-plugin-shelf/README.md) | `dsh-plugin-shelf` | 1.0.0 | Host 插件 + skill | 对照 [`dsh-manifest.json`](dsh-manifest.json) 报告本机缺哪些插件，并按清单一次装齐 |
+| [`plugins/dsh-plugin-shelf`](plugins/dsh-plugin-shelf/README.md) | `dsh-plugin-shelf` | 1.1.0 | Host 插件 + skill | 对照 [`dsh-manifest.json`](dsh-manifest.json) 报告本机缺哪些插件 / skill / MCP 服务器，并补齐缺失项 |
 
-## 插件清单
+## 环境清单
 
-根目录的 [`dsh-manifest.json`](dsh-manifest.json) 是这套插件的**意向清单**，换电脑时以它为准：
+根目录的 [`dsh-manifest.json`](dsh-manifest.json) 是这台机器的**完整环境清单**（`schemaVersion: 2`），换电脑时以它为准：
 
 - `runtime.dsh`：清单对应的 DSH 版本（当前 `0.2.2-rc.5`）；
-- `plugins[]`：每个插件的包名、版本、仓库子目录、安装源 `spec`、是否启用；
-- `spec` 形如 `github:Naixuuuu/dsh-plugins#path:/plugins/dsh-github`，pnpm 会解析到仓库子目录，已在本机验证。
+- `plugins[]`：插件包的包名、版本、仓库子目录、安装源 `spec`、是否启用；`spec` 形如 `github:Naixuuuu/dsh-plugins#path:/plugins/dsh-github`，pnpm 解析到仓库子目录，已在本机验证；
+- `skills[]`：skill 的目录与文件列表（当前 `pubfig`，位于 [`skills/pubfig`](skills/pubfig/SKILL.md)），安装时按原路径下载到 `~/.dsh/skills/`；
+- `mcpServers[]`：`papers`（`paper-radar-mcp==0.1.0`）与 `histo`（`label-image-mcp==0.9.0`）两个 MCP 服务器，记录 transport、启动超时和 pip 依赖；它们需要本机 Python 环境，货架只报状态并给出手动步骤。
 
-新机器上的恢复顺序：先装 `dsh-plugin-shelf`，再让 Agent 跑 `plugin_shelf_status` → `plugin_shelf_install`，剩下的按清单自动补齐。
+新机器上的恢复顺序：先装 `dsh-plugin-shelf`，再让 Agent 跑 `plugin_shelf_status` → `plugin_shelf_install`，插件与 skill 自动补齐，MCP 服务器按返回的 `manual` 步骤装。
 
 ## 环境
 
@@ -62,7 +63,9 @@ plugins/
   dsh-agent-groups/    index.js、client.js、lib/、test/、locale/、docs/、icon.svg
   dsh-codex-parity/    cordis.patch.yml、locale/、icon.svg
   dsh-plugin-shelf/    index.js、manifest.json、cordis.patch.yml、locale/、docs/、icon.svg
-dsh-manifest.json      插件清单：DSH 版本 + 每个插件的安装源
+skills/
+  pubfig/              SKILL.md、scripts/pubfig.py
+dsh-manifest.json      环境清单：DSH 版本 + 插件 / skill / MCP 服务器
 ```
 
 ## 来源
@@ -89,6 +92,7 @@ A single repository for every DSH plugin currently in use. Each `plugins/<name>`
 - `dsh-github` — GitHub repository tools: link an account, then create/list/inspect/update/delete repositories and commit files.
 - `dsh-agent-groups` — per-conversation agent groups: toggle groups, edit each member's model and prompt, delegate via `team_delegate`, and block new subagents when the master switch is off.
 - `dsh-codex-parity` — configuration-only bundle mounting Computer Use (`cua_driver_native__*`) and browser control (`mcp__chrome-devtools-mcp__*`). Its `executablePath` is machine-specific; change it before installing elsewhere.
-- `dsh-plugin-shelf` — reads [`dsh-manifest.json`](dsh-manifest.json), reports which recorded plugins this machine is missing, and installs them all. Also registers a `dsh-plugin-shelf` skill. Install this one first on a new machine.
+- `dsh-plugin-shelf` — reads [`dsh-manifest.json`](dsh-manifest.json), reports which recorded plugins, skills and MCP servers this machine is missing, and installs the missing plugins and skills. Also registers a `dsh-plugin-shelf` skill. Install this one first on a new machine.
+- [`skills/pubfig`](skills/pubfig/SKILL.md) — the paper-figure skill, installed into the skills root instead of as a bundle. The manifest also records two MCP servers (`papers`, `histo`) that need a local Python environment.
 
 Targets DSH 0.2.2-rc.5. Start a new session after installing.

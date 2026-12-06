@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "插件货架",
-    "description": "对照 GitHub 上发布的插件清单，列出本机缺哪些插件，并一键全部装上。",
+    "description": "对照 GitHub 上发布的环境清单（插件、skill、MCP 服务器），报告本机缺什么，并补齐缺失的插件与 skill。",
     "detail": "docs/DETAIL.md"
   }
 }

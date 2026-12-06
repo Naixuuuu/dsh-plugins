@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Plugin shelf",
-    "description": "Compares the plugin manifest published on GitHub with this machine, lists what is missing, and installs all of it.",
+    "description": "Compares the setup manifest published on GitHub with this machine: plugins, skills and MCP servers. Installs the missing plugins and skills.",
     "detail": "docs/DETAIL.md"
   }
 }

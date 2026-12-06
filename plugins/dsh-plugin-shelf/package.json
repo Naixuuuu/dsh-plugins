@@ -1,9 +1,9 @@
 {
   "name": "dsh-plugin-shelf",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Plugin shelf for DeepSeek Harness: read the plugin manifest published on GitHub, report which plugins this machine is missing, and install them all.",
+  "description": "Plugin shelf for DeepSeek Harness: read the setup manifest published on GitHub, report which plugins, skills and MCP servers this machine is missing, and install them.",
   "license": "MIT",
   "exports": {
     ".": "./index.js",

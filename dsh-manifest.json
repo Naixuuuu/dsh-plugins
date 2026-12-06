@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "repository": "Naixuuuu/dsh-plugins",
   "updatedAt": "2026-12-07",
   "runtime": {
@@ -31,12 +31,49 @@
     },
     {
       "name": "dsh-plugin-shelf",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "kind": "host-plugin-and-skill",
       "path": "plugins/dsh-plugin-shelf",
       "spec": "github:Naixuuuu/dsh-plugins#path:/plugins/dsh-plugin-shelf",
       "enabled": true,
-      "description": "Reads this manifest, reports which plugins are missing on this machine, and installs them all."
+      "description": "Reads this manifest, reports which plugins, skills and MCP servers are missing on this machine, and installs them."
+    }
+  ],
+  "skills": [
+    {
+      "name": "pubfig",
+      "path": "skills/pubfig",
+      "description": "生成细胞分割论文的发表级图表：matplotlib 数据图、PQ 消融图、分割定性对比与误差图。输出矢量 PDF/SVG + 600dpi PNG。",
+      "files": [
+        "SKILL.md",
+        "scripts/pubfig.py"
+      ]
+    }
+  ],
+  "mcpServers": [
+    {
+      "name": "papers",
+      "transport": "stdio",
+      "startupTimeoutMs": 60000,
+      "requires": {
+        "pip": [
+          "paper-radar-mcp==0.1.0"
+        ]
+      },
+      "commandTemplate": "<venv>/Scripts/paper-radar-mcp.exe",
+      "description": "arXiv + bioRxiv + PubMed search, digests and Markdown export."
+    },
+    {
+      "name": "histo",
+      "transport": "stdio",
+      "startupTimeoutMs": 90000,
+      "requires": {
+        "pip": [
+          "label-image-mcp==0.9.0"
+        ]
+      },
+      "commandTemplate": "<venv>/Scripts/label-image-mcp.exe",
+      "description": "Nuclei segmentation (StarDist), SAM outlines, slide analysis and COCO/YOLO/QuPath export."
     }
   ]
 }
