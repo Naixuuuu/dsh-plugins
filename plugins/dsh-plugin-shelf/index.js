@@ -256,30 +256,38 @@ async function fetchText(url, headers) {
 }
 
 /**
- * Read one file of the repository: anonymous raw first, authenticated API second.
+ * Read one file of the repository. The authenticated API is asked first when a
+ * token exists, because raw.githubusercontent caches responses for minutes and
+ * this manifest changes; without a token the anonymous raw endpoint is the only
+ * option.
  * @param path - repository-relative path.
  * @param options - repository coordinates and a token resolver.
  * @returns the body, or a failure description.
  */
 async function readRepositoryFile(path, options) {
+  const reasons = []
+  const token = await options.tokenFor()
+  if (token !== undefined) {
+    const api = await fetchText(
+      `${API_BASE}/repos/${options.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(options.ref)}`,
+      {
+        accept: 'application/vnd.github.raw',
+        authorization: `Bearer ${token}`,
+        'user-agent': 'dsh-plugin-shelf',
+        'x-github-api-version': '2022-11-28',
+      },
+    )
+    if (api.ok) return api
+    reasons.push(`authenticated read: ${api.reason}`)
+  }
   const raw = await fetchText(`${RAW_BASE}/${options.repo}/${options.ref}/${path}`, {
     accept: 'text/plain',
     'user-agent': 'dsh-plugin-shelf',
   })
   if (raw.ok) return raw
-  const token = await options.tokenFor()
-  if (token === undefined) return { ok: false, reason: `${raw.reason}; no GitHub token is available for the authenticated read` }
-  const api = await fetchText(
-    `${API_BASE}/repos/${options.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(options.ref)}`,
-    {
-      accept: 'application/vnd.github.raw',
-      authorization: `Bearer ${token}`,
-      'user-agent': 'dsh-plugin-shelf',
-      'x-github-api-version': '2022-11-28',
-    },
-  )
-  if (api.ok) return api
-  return { ok: false, reason: `${raw.reason}; authenticated read: ${api.reason}` }
+  reasons.push(`anonymous read: ${raw.reason}`)
+  if (token === undefined) reasons.push('no GitHub token is available for the authenticated read')
+  return { ok: false, reason: reasons.join('; ') }
 }
 
 /**
