@@ -118,6 +118,33 @@ check(narrowed.skipped.length === 1, 'only: reports the skipped plugin')
 check(installs[0]?.spec.includes('dsh-plugin-shelf'), 'only: used the right spec')
 
 console.log(`\n${checks - failures.length}/${checks} checks passed`)
+
+// ---- version fallback: no DSH_INSTALL_DIR, read the composed base bundle ----
+delete process.env.DSH_INSTALL_DIR
+const tools2 = new Map()
+const ctx2 = {
+  tools: { register(tool) { tools2.set(tool.name, tool) } },
+  logger: { warn() {} },
+  get(service) {
+    if (service === 'pluginManager') {
+      return {
+        async listBundles() {
+          return [
+            { name: '@deepseek-ai/dsh-base', version: '0.2.2-rc.5' },
+            { name: '@deepseek-ai/dsh-web-app', version: '0.2.2-rc.5' },
+          ]
+        },
+      }
+    }
+    return undefined
+  },
+}
+apply(ctx2, {})
+const fallback = JSON.parse(await tools2.get('plugin_shelf_status').execute({ offline: true }))
+check(fallback.dsh.running === '0.2.2-rc.5', 'falls back to the composed base bundle version')
+check(fallback.dsh.matches === true, 'matches through the fallback')
+
+console.log(`\n${checks - failures.length}/${checks} checks passed (with version fallback)`)
 if (failures.length > 0) {
   console.log('FAILED:')
   for (const label of failures) console.log(' - ' + label)
